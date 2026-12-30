@@ -98,6 +98,8 @@ const CONFIG: GanttConfig = {
 	colorMode: 'property',
 	imageProperty: 'note.image',
 	tooltipProperty: 'note.introduction',
+	leftColumnProperty: null,
+	leftColumnTemplate: '',
 	sort: 'start',
 };
 
@@ -108,6 +110,7 @@ const BASE_SETTINGS: RenderSettings = {
 	markerLanes: 3,
 	markerRotation: 90,
 	labelPosition: 'inside',
+	thumbPlacement: 'bar',
 	thumbSize: 24,
 	rowHeight: 28,
 	fontSize: 12,
@@ -122,7 +125,11 @@ function resolveImageUrl(path: string): string | null {
 	return absolute ? `file://${encodeURI(absolute)}` : null;
 }
 
-function draw(title: string, overrides: Partial<RenderSettings>): void {
+function draw(
+	title: string,
+	overrides: Partial<RenderSettings>,
+	configOverrides: Partial<GanttConfig> = {},
+): void {
 	const host = document.createElement('section');
 	host.className = 'preview-case';
 	const heading = document.createElement('h2');
@@ -136,7 +143,7 @@ function draw(title: string, overrides: Partial<RenderSettings>): void {
 
 	renderHistoryGantt(mount, {
 		data: extractGanttData({
-			config: CONFIG,
+			config: { ...CONFIG, ...configOverrides },
 			groups: [{ label: null, entries: notes.map(entry) }],
 			overrides: parseOverrides(DEFAULT_SETTINGS.colorOverrides),
 			resolveImage,
@@ -151,17 +158,34 @@ function draw(title: string, overrides: Partial<RenderSettings>): void {
 
 polyfillDom();
 
-const CASES: Array<[string, string, Partial<RenderSettings>]> = [
-	['A', 'A · 竖排事件标签（默认，3 层）', { title: '电学人物时间线' }],
-	['B', 'B · 水平事件标签（3 层，放不下的折叠）', { title: '水平标签', markerRotation: 0, markerLanes: 3 }],
-	['C', 'C · 斜向上 45° 事件标签', { title: '斜向标签', markerRotation: -45, markerLanes: 2 }],
-	['D', 'D · 左侧文字列 + 无缩略图', { title: '左侧标签列', labelPosition: 'left', thumbSize: 0 }],
-	['E', 'E · 大号缩略图 + 宽松行高', { title: '大缩略图', thumbSize: 32, rowHeight: 34 }],
+const CASES: Array<[string, string, Partial<RenderSettings>, Partial<GanttConfig>?]> = [
+	['A', 'A · 头像在条形最左端 + 竖排事件标签（默认）', { title: '电学人物时间线' }],
+	['B', 'B · 头像在左侧列', { title: '头像在左侧列', thumbPlacement: 'gutter' }],
+	[
+		'C',
+		'C · 头像在条形内 + 左侧列显示 frontmatter 属性',
+		{ title: '左侧列显示属性' },
+		{ leftColumnTemplate: '{creatorname} · {publishdate}' },
+	],
+	[
+		'D',
+		'D · 左侧列显示生卒年（无头像）',
+		{ title: '左侧列显示生卒年', thumbPlacement: 'none' },
+		{ leftColumnTemplate: '{creatorborn} → {creatordeath}' },
+	],
+	['E', 'E · 水平事件标签（3 层，放不下的折叠）', { title: '水平标签', markerRotation: 0, markerLanes: 3 }],
+	['F', 'F · 斜向上 45° 事件标签', { title: '斜向标签', markerRotation: -45, markerLanes: 2 }],
+	[
+		'G',
+		'G · 大号缩略图塞进条形（32px，行高 40）',
+		{ title: '大号条形缩略图', thumbSize: 32, rowHeight: 40, markerLanes: 2 },
+	],
+	['H', 'H · 不显示头像，只用属性色块', { title: '无头像', thumbPlacement: 'none' }],
 ];
 
 // `#B` renders a single case, which makes screenshotting / comparing easy.
 const wanted = location.hash.replace('#', '').toUpperCase();
-for (const [key, label, overrides] of CASES) {
+for (const [key, label, overrides, configOverrides] of CASES) {
 	if (wanted && wanted !== key) continue;
-	draw(label, overrides);
+	draw(label, overrides, configOverrides ?? {});
 }

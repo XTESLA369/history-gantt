@@ -21,7 +21,9 @@ export interface RenderSettings {
 	/** Label rotation in degrees: 0 = horizontal, 45 = slanted, 90 = vertical. */
 	markerRotation: number;
 	labelPosition: 'inside' | 'right' | 'left';
-	/** Portrait thumbnail size in px; 0 turns the column off. */
+	/** Where the portrait goes: inside the bar, in the left column, or nowhere. */
+	thumbPlacement: 'bar' | 'gutter' | 'none';
+	/** Portrait thumbnail size in px. */
 	thumbSize: number;
 	rowHeight: number;
 	fontSize: number;
@@ -83,7 +85,12 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 
 	// --- geometry --------------------------------------------------------------
 	const rowHeight = settings.rowHeight;
-	const barHeight = Math.max(10, Math.min(24, rowHeight - 8));
+	const inlineAvatar = settings.thumbPlacement === 'bar' && settings.thumbSize > 0;
+	const baseBarHeight = Math.max(10, Math.min(24, rowHeight - 8));
+	// A portrait inside the bar needs room, otherwise it gets squashed to a dot.
+	const barHeight = inlineAvatar
+		? Math.max(baseBarHeight, Math.min(settings.thumbSize + 4, rowHeight - 2))
+		: baseBarHeight;
 	const markerFontSize = Math.max(9, settings.fontSize - 1);
 	const halfLine = markerFontSize * 1.25;
 	const rotation = settings.markerRotation;
@@ -280,17 +287,24 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 	}
 }
 
+const GUTTER_FONT_SIZE = 12;
+
+/** Whatever the left column shows for a row: a custom property or the bar label. */
+function gutterText(row: GanttRow, settings: RenderSettings): string {
+	if (row.leftText) return row.leftText;
+	return settings.labelPosition === 'left' ? row.title : '';
+}
+
 function computeGutter(data: GanttData, settings: RenderSettings): number {
-	const thumb = settings.thumbSize > 0 ? settings.thumbSize + 10 : 0;
-	let labelWidth = 0;
-	if (settings.labelPosition === 'left') {
-		let widest = 0;
-		for (const row of data.rows) {
-			widest = Math.max(widest, estimateTextWidth(row.title, settings.fontSize));
-		}
-		labelWidth = Math.min(240, Math.max(96, widest + 18));
+	const thumb =
+		settings.thumbPlacement === 'gutter' && settings.thumbSize > 0 ? settings.thumbSize + 10 : 0;
+	let widest = 0;
+	for (const row of data.rows) {
+		const text = gutterText(row, settings);
+		if (text) widest = Math.max(widest, estimateTextWidth(text, GUTTER_FONT_SIZE));
 	}
-	return thumb + labelWidth;
+	const textWidth = widest > 0 ? Math.min(260, Math.max(72, widest + 18)) : 0;
+	return thumb + textWidth;
 }
 
 function buildSlots(rows: GanttRow[], rowHeight: number): Slot[] {
@@ -316,32 +330,54 @@ function renderGutterCell(
 	settings: RenderSettings,
 	input: RenderInput,
 ): void {
-	if (settings.thumbSize > 0) {
-		const url = row.imagePath ? input.resolveImageUrl(row.imagePath) : null;
-		if (url) {
-			const img = cell.createEl('img', { cls: 'hg-thumb' });
-			img.src = url;
-			img.setAttribute('alt', row.title);
-			img.setAttribute('loading', 'lazy');
-			img.setAttribute('title', row.tooltip);
-			img.style.width = `${settings.thumbSize}px`;
-			img.style.height = `${settings.thumbSize}px`;
-			bindOpen(img, row.path, input);
-			cell.classList.add('has-thumb');
-		} else {
-			const dot = cell.createDiv({ cls: 'hg-thumb hg-thumb--empty' });
-			dot.style.width = `${settings.thumbSize}px`;
-			dot.style.height = `${settings.thumbSize}px`;
-			dot.style.background = withAlpha(row.color, 0.85);
-			dot.setText(firstGlyph(row.title));
-			dot.setAttribute('title', row.tooltip);
-		}
+	if (settings.thumbPlacement === 'gutter' && settings.thumbSize > 0) {
+		renderAvatar(cell, row, settings.thumbSize, 'gutter', input);
+		cell.classList.add('has-thumb');
 	}
-	if (settings.labelPosition === 'left') {
-		const label = cell.createDiv({ cls: 'hg-rowlabel', text: row.title });
+	const text = gutterText(row, settings);
+	if (text) {
+		const label = cell.createDiv({ cls: 'hg-rowlabel', text });
+		label.style.fontSize = `${GUTTER_FONT_SIZE}px`;
 		label.setAttribute('title', row.tooltip);
 		bindOpen(label, row.path, input);
 	}
+}
+
+/**
+ * The portrait, either as the first cell of the left column or as the first
+ * chip inside the bar. Notes without an image fall back to a coloured dot.
+ */
+function renderAvatar(
+	parent: HTMLElement,
+	row: GanttRow,
+	size: number,
+	context: 'gutter' | 'inline',
+	input: RenderInput,
+): void {
+	const url = row.imagePath ? input.resolveImageUrl(row.imagePath) : null;
+	if (url) {
+		const img = parent.createEl('img', { cls: `hg-thumb hg-thumb--${context}` });
+		img.src = url;
+		img.setAttribute('alt', row.title);
+		img.setAttribute('loading', 'lazy');
+		img.setAttribute('title', row.tooltip);
+		img.style.width = `${size}px`;
+		img.style.height = `${size}px`;
+		bindOpen(img, row.path, input);
+		return;
+	}
+	const dot = parent.createDiv({ cls: `hg-thumb hg-thumb--empty hg-thumb--${context}` });
+	dot.style.width = `${size}px`;
+	dot.style.height = `${size}px`;
+	if (context === 'inline') {
+		dot.style.background = withAlpha(row.textColor, 0.2);
+		dot.style.color = row.textColor;
+	} else {
+		dot.style.background = withAlpha(row.color, 0.85);
+	}
+	dot.setText(firstGlyph(row.title));
+	dot.setAttribute('title', row.tooltip);
+	bindOpen(dot, row.path, input);
 }
 
 function renderBar(
@@ -357,8 +393,19 @@ function renderBar(
 	const startX = scale.x(row.startT);
 	const endX = scale.x(row.endT);
 	const middle = top + rowHeight / 2;
+	const inlineAvatar = settings.thumbPlacement === 'bar' && settings.thumbSize > 0;
+	const avatarPx = inlineAvatar ? Math.max(11, Math.min(settings.thumbSize, barHeight - 4)) : 0;
+	const avatarGap = avatarPx > 0 ? avatarPx + 7 : 0;
 
 	if (row.point) {
+		if (avatarPx > 0) {
+			const avatar = layer.createDiv({ cls: 'hg-avatar-slot' });
+			avatar.style.left = `${Math.max(2, startX - avatarPx - 7)}px`;
+			avatar.style.top = `${middle}px`;
+			avatar.style.width = `${avatarPx}px`;
+			avatar.style.height = `${avatarPx}px`;
+			renderAvatar(avatar, row, avatarPx, 'inline', input);
+		}
 		const dot = layer.createDiv({ cls: 'hg-point' });
 		dot.style.left = `${startX}px`;
 		dot.style.top = `${middle}px`;
@@ -366,7 +413,7 @@ function renderBar(
 		dot.setAttribute('title', row.tooltip);
 		bindOpen(dot, row.path, input);
 		if (settings.labelPosition !== 'left') {
-			placeOutsideLabel(layer, row, startX + 10, middle, settings, input);
+			placeOutsideLabel(layer, row, startX + 12, middle, settings, input);
 		}
 		return;
 	}
@@ -382,13 +429,35 @@ function renderBar(
 	bar.setAttribute('title', row.tooltip);
 	bindOpen(bar, row.path, input);
 
-	if (settings.labelPosition === 'left') return;
+	// The portrait travels with the bar: inside it when there is room, right
+	// before it when the bar is too short.
+	const placeAvatarOutside = (): void => {
+		if (avatarPx <= 0) return;
+		const slot = layer.createDiv({ cls: 'hg-avatar-slot' });
+		slot.style.left = `${Math.max(2, startX - avatarPx - 7)}px`;
+		slot.style.top = `${middle}px`;
+		slot.style.width = `${avatarPx}px`;
+		slot.style.height = `${avatarPx}px`;
+		renderAvatar(slot, row, avatarPx, 'inline', input);
+	};
+
+	if (settings.labelPosition === 'left') {
+		// No text inside the bar, but the portrait can still live in it.
+		if (avatarPx > 0) {
+			if (width >= avatarPx + 8) renderAvatar(bar, row, avatarPx, 'inline', input);
+			else placeAvatarOutside();
+		}
+		return;
+	}
 
 	const labelWidth = estimateTextWidth(row.title, settings.fontSize) + 16;
-	if (settings.labelPosition === 'inside' && width >= labelWidth) {
+	const insideWidth = labelWidth + avatarGap;
+	if (settings.labelPosition === 'inside' && width >= insideWidth) {
+		if (avatarPx > 0) renderAvatar(bar, row, avatarPx, 'inline', input);
 		bar.createSpan({ cls: 'hg-bar__label', text: row.title });
 		return;
 	}
+	placeAvatarOutside();
 	placeOutsideLabel(layer, row, startX + width + 8, middle, settings, input);
 }
 

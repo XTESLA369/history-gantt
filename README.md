@@ -45,7 +45,10 @@ bash install.sh "/path/to/Your Vault"
 | 配色 | 配色属性 | 按取值配色，例如 `note.creationtype` |
 | | 配色方式 | 按属性值 / 每行一个颜色 / 全部单色 |
 | 缩略图 | 人物缩略图属性 | 例如 `note.image`，值可以是 `[[xxx.png]]` 或 `xxx.png` |
-| | 缩略图大小 | 关闭 / 18 / 24 / 32 px |
+| | **缩略图位置** | **条形最左端**（默认，头像跟着条形走）/ 左侧固定列 / 不显示头像 |
+| | 缩略图大小 | 18 / 24 / 32 px |
+| | **左侧列文字属性** | 左侧列显示任意 frontmatter 属性，例如 `note.creatorname`、`note.publishdate`；留空则该列不出现 |
+| | 左侧列文字模板 | `{creatorname} · {publishdate}`，优先级高于上面的属性；占位符没值时连分隔符一起去掉 |
 | 事件标签防重叠 | 标签层数 | 0–8，`0` 表示只留圆点（标签靠悬停看） |
 | | 标签方向 | 水平 / 斜向上 30° / 45° / 60° / 竖排（向下读） |
 | | 显示事件竖线 | 开 / 关 |
@@ -67,6 +70,7 @@ views:
     colorProperty: note.creationtype
     colorMode: property
     imageProperty: note.image
+    thumbPlacement: bar
     thumbSize: 24
     labelPosition: inside
     markerLanes: 3
@@ -85,6 +89,11 @@ views:
 ```
 
 `sortOrder` 可选 `base`（跟随 Base 排序）/ `start` / `end` / `label`。
+
+想把头像放回左侧列：把 `thumbPlacement` 改成 `gutter`。
+想自己决定左侧列显示什么：加 `leftColumnProperty: note.publishdate`
+或 `leftColumnTemplate: '{creatorborn} → {creatordeath}'`（模板优先）。
+两者都不设、且 `thumbPlacement` 不是 `gutter` 时，左侧列会整列消失，时间轴占满宽度。
 
 ## 插件设置
 
@@ -121,8 +130,20 @@ node preview/build.mjs "/path/to/Your Vault"
 # 用浏览器打开 preview/index.html
 ```
 
-它会读取库里 `Physics/notes` 的笔记，一次画出 5 种排版：
-A 竖排标签 / B 水平标签 / C 斜 45° / D 左侧文字列 / E 大缩略图。
+它会**自动扫描库里带 `creatorborn` / `creatorname` frontmatter 的笔记**（不依赖固定目录，
+改了文件夹名也不会失效），一次画出 8 种排版：
+
+| 锚点 | 方案 |
+| --- | --- |
+| `#A` | 头像在条形最左端 + 竖排事件标签（默认） |
+| `#B` | 头像在左侧列 |
+| `#C` | 头像在条形内 + 左侧列显示 frontmatter 属性 |
+| `#D` | 左侧列显示生卒年（无头像） |
+| `#E` | 水平事件标签（3 层，放不下的折叠） |
+| `#F` | 斜向上 45° 事件标签 |
+| `#G` | 大号缩略图塞进条形（32px / 行高 40） |
+| `#H` | 不显示头像 |
+
 `index.html#B` 这样的锚点可以只渲染单个方案。
 
 ## 开发

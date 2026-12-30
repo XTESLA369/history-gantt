@@ -43,6 +43,10 @@ export interface GanttConfig {
 	imageProperty: BasesPropertyId | null;
 	/** Extra text appended to the hover tooltip (e.g. `note.introduction`). */
 	tooltipProperty: BasesPropertyId | null;
+	/** Text for the left column, when the bar label lives somewhere else. */
+	leftColumnProperty: BasesPropertyId | null;
+	/** `{creatorname}` — wins over `leftColumnProperty` when set. */
+	leftColumnTemplate: string;
 	sort: SortMode;
 }
 
@@ -62,6 +66,8 @@ export interface GanttRow {
 	textColor: string;
 	imageLink: string;
 	imagePath: string | null;
+	/** Free text for the left column (any frontmatter property). */
+	leftText: string;
 	tooltip: string;
 	groupLabel: string | null;
 }
@@ -139,6 +145,22 @@ export function normalizeLinkText(raw: string): string {
 
 const TOKEN = /\{\{?\s*([^{}]+?)\s*\}?\}/g;
 
+// Separators a template may leave dangling when a placeholder comes back empty
+// (`{creatorname} · {publishdate}` → `安培 ·`).
+const LEADING_SEPARATORS = /^[\s·•|,→←—–]+/;
+const TRAILING_SEPARATORS = /[\s·•|,→←—–]+$/;
+const REPEATED_SEPARATORS = /\s*([·•|,])(?:\s*[·•|,])+/g;
+
+/** Tidies up a rendered template without touching the values themselves. */
+export function cleanTemplateText(text: string): string {
+	return text
+		.replace(/[ \t]{2,}/g, ' ')
+		.replace(REPEATED_SEPARATORS, ' $1 ')
+		.replace(LEADING_SEPARATORS, '')
+		.replace(TRAILING_SEPARATORS, '')
+		.trim();
+}
+
 function propertyText(entry: EntryLike, propertyId: string): string {
 	try {
 		return valueToText(entry.getValue(propertyId as BasesPropertyId)).trim();
@@ -149,7 +171,7 @@ function propertyText(entry: EntryLike, propertyId: string): string {
 
 /** Resolves `{creatorname}` / `{note.creatorname}` / `{file.name}` against an entry. */
 export function resolveTemplate(template: string, entry: EntryLike): string {
-	return template.replace(TOKEN, (_match, rawKey: string) => {
+	return cleanTemplateText(template.replace(TOKEN, (_match, rawKey: string) => {
 		const key = rawKey.trim();
 		if (!key) return '';
 		const file = entry.file;
@@ -171,7 +193,17 @@ export function resolveTemplate(template: string, entry: EntryLike): string {
 			return propertyText(entry, key);
 		}
 		return propertyText(entry, `note.${key}`) || propertyText(entry, `formula.${key}`);
-	});
+	}));
+}
+
+/** Same as {@link labelFor} but without the file-name fallback. */
+function optionalText(entry: EntryLike, property: BasesPropertyId | null, template: string): string {
+	const trimmed = template.trim();
+	if (trimmed) {
+		const rendered = resolveTemplate(trimmed, entry).trim();
+		if (rendered) return rendered;
+	}
+	return property ? propertyText(entry, property) : '';
 }
 
 function labelFor(entry: EntryLike, property: BasesPropertyId | null, template: string): string {
@@ -266,6 +298,7 @@ export function extractGanttData(input: GanttExtractionInput): GanttData {
 				colorKey: colorKeyOf(entry, config),
 				imageLink,
 				imagePath,
+				leftText: optionalText(entry, config.leftColumnProperty, config.leftColumnTemplate),
 				tooltip: tooltipFor(title, [dateText], entry, config),
 				groupLabel: group.label,
 			});

@@ -14,6 +14,7 @@ export const VIEW_TYPE = 'history-gantt';
 export const LABEL_POSITIONS = ['inside', 'right', 'left'] as const;
 export const COLOR_MODES = ['property', 'row', 'none'] as const;
 export const SORT_MODES = ['base', 'start', 'end', 'label'] as const;
+export const THUMB_PLACEMENTS = ['bar', 'gutter', 'none'] as const;
 
 const LABEL_POSITION_LABELS: Record<string, string> = {
 	inside: '条内（放不下时自动移到条外右侧）',
@@ -32,6 +33,12 @@ const SORT_LABELS: Record<string, string> = {
 	start: '按开始时间',
 	end: '按结束时间',
 	label: '按标签文字',
+};
+
+const THUMB_PLACEMENT_LABELS: Record<string, string> = {
+	bar: '条形最左端（头像跟着条形走）',
+	gutter: '左侧固定列',
+	none: '不显示头像',
 };
 
 const THUMB_LABELS: Record<string, string> = {
@@ -165,10 +172,31 @@ export function buildViewOptions(defaults: FieldDefaults): BasesAllOptions[] {
 				},
 				{
 					type: 'dropdown',
+					key: 'thumbPlacement',
+					displayName: '缩略图位置',
+					options: THUMB_PLACEMENT_LABELS,
+					default: 'bar',
+				},
+				{
+					type: 'dropdown',
 					key: 'thumbSize',
 					displayName: '缩略图大小',
 					options: THUMB_LABELS,
 					default: '24',
+				},
+				{
+					type: 'property',
+					key: 'leftColumnProperty',
+					displayName: '左侧列文字属性（可留空）',
+					placeholder: '例如 note.creatorname / note.publishdate',
+					default: '',
+				},
+				{
+					type: 'text',
+					key: 'leftColumnTemplate',
+					displayName: '左侧列文字模板（优先于上面的属性）',
+					placeholder: '{creatorname} · {publishdate}',
+					default: '',
 				},
 			],
 		},
@@ -317,6 +345,8 @@ export function readViewConfig(
 			colorMode: readEnum(config, 'colorMode', COLOR_MODES, 'property'),
 			imageProperty: readProperty(config, 'imageProperty', fallback(defaults.imageProperty)),
 			tooltipProperty: readProperty(config, 'tooltipProperty', fallback(defaults.tooltipProperty)),
+			leftColumnProperty: readProperty(config, 'leftColumnProperty', null),
+			leftColumnTemplate: readString(config, 'leftColumnTemplate'),
 			sort: readEnum(config, 'sortOrder', SORT_MODES, 'start'),
 		},
 		render: {
@@ -326,6 +356,7 @@ export function readViewConfig(
 			markerLanes: readNumber(config, 'markerLanes', 3, 0, 8),
 			markerRotation: Number.isFinite(rotationValue) ? rotationValue : 90,
 			labelPosition: readEnum(config, 'labelPosition', LABEL_POSITIONS, 'inside'),
+			thumbPlacement: readEnum(config, 'thumbPlacement', THUMB_PLACEMENTS, 'bar'),
 			thumbSize: readNumber(config, 'thumbSize', 24, 0, 48),
 			rowHeight: readNumber(config, 'rowHeight', 28, 20, 48),
 			fontSize: 12,

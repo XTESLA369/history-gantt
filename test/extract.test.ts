@@ -93,6 +93,8 @@ const CONFIG: GanttConfig = {
 	colorMode: 'property',
 	imageProperty: 'note.image',
 	tooltipProperty: 'note.introduction',
+	leftColumnProperty: null,
+	leftColumnTemplate: '',
 	sort: 'start',
 };
 
@@ -202,8 +204,21 @@ test('a label template can combine several properties', () => {
 	});
 	assert.deepEqual(
 		data.rows.map((row) => row.title),
-		['富兰克林 · 1752', '库仑 · 1785', '高斯 ·'],
+		['富兰克林 · 1752', '库仑 · 1785', '高斯'],
+		'a placeholder without a value also drops its separator',
 	);
+});
+
+test('templates drop dangling separators but keep real values intact', () => {
+	const gauss = entry('x/高斯.md', { creatorname: '高斯' });
+	assert.equal(resolveTemplate('{creatorname} · {publishdate}', gauss), '高斯');
+	assert.equal(resolveTemplate('{publishdate} · {creatorname}', gauss), '高斯');
+	assert.equal(resolveTemplate('{creatorname} — {publishdate} — {creatordeath}', gauss), '高斯');
+	assert.equal(resolveTemplate('{creatorname} · {creatorname}', gauss), '高斯 · 高斯');
+	assert.equal(resolveTemplate('   ', gauss), '');
+	// Values are never rewritten, only the template glue around them.
+	assert.equal(resolveTemplate('{creatorname}', entry('y/a.md', { creatorname: 'F=k(q1q2)/r^2' })), 'F=k(q1q2)/r^2');
+	assert.equal(resolveTemplate('{file.basename}', entry('y/库仑定律.md', {})), '库仑定律');
 });
 
 test('missing end values and reversed dates degrade to points', () => {
@@ -242,6 +257,41 @@ test('colorMode row gives every row its own colour', () => {
 	});
 	const colors = data.rows.map((row) => row.color);
 	assert.equal(new Set(colors).size, colors.length);
+});
+
+test('the left column can show any frontmatter property', () => {
+	const byProperty = extractGanttData({
+		config: { ...CONFIG, leftColumnProperty: 'note.publishdate' },
+		groups: [{ label: null, entries: VAULT_NOTES }],
+		resolveImage: RESOLVE,
+	});
+	assert.deepEqual(
+		byProperty.rows.map((row) => row.leftText),
+		['1752', '1785', ''],
+		'a note without the property simply has no left text',
+	);
+
+	const byTemplate = extractGanttData({
+		config: { ...CONFIG, leftColumnTemplate: '{creatorname} · {creatordeath}' },
+		groups: [{ label: null, entries: VAULT_NOTES }],
+		resolveImage: RESOLVE,
+	});
+	assert.deepEqual(
+		byTemplate.rows.map((row) => row.leftText),
+		['富兰克林 · 1790-04-17', '库仑 · 1806-08-23', '高斯 · 1840-01-01'],
+	);
+
+	// The template wins over the property, and neither leaks the file name.
+	const both = extractGanttData({
+		config: {
+			...CONFIG,
+			leftColumnProperty: 'note.publishdate',
+			leftColumnTemplate: '{file.basename}',
+		},
+		groups: [{ label: null, entries: VAULT_NOTES }],
+		resolveImage: RESOLVE,
+	});
+	assert.equal(both.rows[0]!.leftText, '富兰克林风筝');
 });
 
 test('entries without a start date are reported, not silently dropped', () => {

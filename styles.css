@@ -90,6 +90,26 @@
 	text-transform: uppercase;
 }
 
+.hg-thumb--inline {
+	border-radius: 4px;
+	flex: none;
+	margin-left: 3px;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+/* The label starts after the portrait instead of at the bar edge. */
+.hg-bar > .hg-thumb--inline + .hg-bar__label {
+	padding-left: 7px;
+}
+
+/* Portrait sitting just before a bar that is too short to hold it. */
+.hg-avatar-slot {
+	position: absolute;
+	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+}
+
 .hg-rowlabel {
 	flex: 1 1 auto;
 	min-width: 0;

@@ -145,6 +145,8 @@ const CONFIG: GanttConfig = {
 	colorMode: 'property',
 	imageProperty: 'note.image',
 	tooltipProperty: 'note.introduction',
+	leftColumnProperty: null,
+	leftColumnTemplate: '',
 	sort: 'start',
 };
 
@@ -155,6 +157,7 @@ const SETTINGS: RenderSettings = {
 	markerLanes: 3,
 	markerRotation: 90,
 	labelPosition: 'inside',
+	thumbPlacement: 'gutter',
 	thumbSize: 24,
 	rowHeight: 28,
 	fontSize: 12,
@@ -185,10 +188,14 @@ const NOTES: EntryLike[] = [
 	}),
 ];
 
-function render(entries: EntryLike[], settings: Partial<RenderSettings> = {}): FakeEl {
+function render(
+	entries: EntryLike[],
+	settings: Partial<RenderSettings> = {},
+	config: Partial<GanttConfig> = {},
+): FakeEl {
 	const container = new FakeEl('div');
 	const data = extractGanttData({
-		config: CONFIG,
+		config: { ...CONFIG, ...config },
 		groups: [{ label: null, entries }],
 		resolveImage: (linkText) => `pics/${linkText}`,
 	});
@@ -273,6 +280,71 @@ test('dense events drop labels instead of drawing them on top of each other', ()
 	assert.ok(labels.length < 8, 'not every label fits on a single lane');
 	assert.equal(root.findAll('hg-marker-dot').length, 8, 'every event still gets its dot');
 	assert.ok(hints.some((hint) => hint.includes('折叠')), 'the folded events are reported');
+});
+
+test('portraits can live inside the bar instead of a separate column', () => {
+	const root = render(NOTES, { thumbPlacement: 'bar' });
+	assert.equal(root.find('history-gantt__gutter'), undefined, 'the left column disappears');
+
+	const bars = root.findAll('hg-bar');
+	assert.equal(bars.length, 3);
+
+	const withPortrait = bars.filter((bar) =>
+		bar.children.some((child) => child.tag === 'img' && child.classes.has('hg-thumb')),
+	);
+	assert.equal(withPortrait.length, 2, 'the two notes with a portrait carry it inside the bar');
+
+	const franklin = bars[0]!;
+	const order = franklin.children.map((child) => [...child.classes].join(' '));
+	assert.ok(order[0]!.includes('hg-thumb'), 'the portrait is the first chip in the bar');
+	assert.ok(order[1]!.includes('hg-bar__label'), 'and the label follows it');
+	assert.equal(franklin.findAll('hg-bar__label')[0]!.textContent, '富兰克林');
+
+	assert.equal(root.findAll('hg-thumb--empty').length, 1, 'the note without a portrait gets a dot');
+});
+
+test('a bar too short for its portrait places it just before the bar', () => {
+	const mixed = [
+		entry('x/长条.md', {
+			creatorborn: new Date(1700, 0, 1),
+			creatordeath: new Date(1900, 0, 1),
+			creatorname: '长条',
+		}),
+		entry('x/短条.md', {
+			image: '[[short.png]]',
+			creatorborn: new Date(1800, 0, 1),
+			creatordeath: new Date(1800, 5, 1),
+			creatorname: '短条',
+		}),
+	];
+	const root = render(mixed, { thumbPlacement: 'bar' });
+	const slots = root.findAll('hg-avatar-slot');
+	assert.equal(slots.length, 1, 'only the short bar pushes its portrait out');
+	assert.ok(slots[0]!.children.some((child) => child.classes.has('hg-thumb')));
+	// The label follows the bar on the outside, as before.
+	assert.equal(root.findAll('hg-bar__label--outside')[0]!.textContent, '短条');
+});
+
+test('the left column can be a custom property instead of the portrait', () => {
+	const withoutColumn = render(NOTES, { thumbPlacement: 'none' });
+	assert.equal(withoutColumn.find('history-gantt__gutter'), undefined);
+
+	const byProperty = render(NOTES, { thumbPlacement: 'none' }, { leftColumnProperty: 'note.publishdate' });
+	assert.deepEqual(
+		byProperty.findAll('hg-rowlabel').map((el) => el.textContent),
+		['1752', '1785', '1801'],
+	);
+	assert.equal(byProperty.findAll('hg-thumb').length, 0);
+
+	const byTemplate = render(
+		NOTES,
+		{ thumbPlacement: 'gutter' },
+		{ leftColumnTemplate: '{creatorname} · {publishdate}' },
+	);
+	const cells = byTemplate.findAll('hg-gutter-cell');
+	assert.equal(cells.length, 3);
+	assert.ok(cells[0]!.children.some((child) => child.classes.has('hg-thumb')), 'portrait first');
+	assert.equal(cells[0]!.findAll('hg-rowlabel')[0]!.textContent, '富兰克林 · 1752');
 });
 
 test('the legend, grid and axis are drawn', () => {

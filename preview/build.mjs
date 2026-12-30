@@ -1,9 +1,12 @@
 /**
  * Builds a standalone preview page (preview/index.html + preview.js) that draws
- * the chart with the demo notes from an Obsidian vault, so the layout can be
+ * the chart with real notes from an Obsidian vault, so the layout can be
  * eyeballed without installing anything.
  *
  *   node preview/build.mjs "/path/to/Obsidian Vault"
+ *
+ * Notes are discovered by their frontmatter (`creatorborn` / `creatorname`), so
+ * renaming or moving folders inside the vault does not break the preview.
  */
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -12,8 +15,9 @@ import path from 'node:path';
 import esbuild from 'esbuild';
 
 const VAULT = process.argv[2] ?? '/path/to/Your Vault';
-const NOTES_DIR = path.join(VAULT, 'Physics/notes');
-const IMAGE_DIR = path.join(VAULT, 'assets/portraits');
+const SKIP_DIRS = new Set(['.obsidian', '.trash', '.git', 'node_modules', '.stfolder']);
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+const MAX_DEPTH = 8;
 
 /** Minimal YAML frontmatter reader: `key: value`, quoted strings, `- item` lists. */
 function parseFrontmatter(text) {
@@ -68,19 +72,40 @@ function unquote(value) {
 const notes = [];
 const images = {};
 
-if (existsSync(NOTES_DIR)) {
-	for (const name of await readdir(NOTES_DIR)) {
-		if (!name.endsWith('.md')) continue;
-		const text = await readFile(path.join(NOTES_DIR, name), 'utf8');
-		notes.push({ path: name, frontmatter: parseFrontmatter(text) });
+async function walk(dir, depth) {
+	if (depth > MAX_DEPTH) return;
+	let entries;
+	try {
+		entries = await readdir(dir, { withFileTypes: true });
+	} catch {
+		return;
+	}
+	for (const entry of entries) {
+		if (entry.isDirectory()) {
+			if (SKIP_DIRS.has(entry.name)) continue;
+			await walk(path.join(dir, entry.name), depth + 1);
+			continue;
+		}
+		const full = path.join(dir, entry.name);
+		if (IMAGE_EXT.test(entry.name)) {
+			images[entry.name] ??= full;
+			continue;
+		}
+		if (!entry.name.endsWith('.md')) continue;
+		let text;
+		try {
+			text = await readFile(full, 'utf8');
+		} catch {
+			continue;
+		}
+		const frontmatter = parseFrontmatter(text);
+		if (!('creatorborn' in frontmatter || 'creatorname' in frontmatter)) continue;
+		notes.push({ path: entry.name, frontmatter });
 	}
 }
-if (existsSync(IMAGE_DIR)) {
-	for (const name of await readdir(IMAGE_DIR)) {
-		if (!/\.(png|jpe?g|webp|gif)$/i.test(name)) continue;
-		images[name] = path.join(IMAGE_DIR, name);
-	}
-}
+
+await walk(VAULT, 0);
+notes.sort((a, b) => a.path.localeCompare(b.path, 'zh-Hans-CN'));
 
 await writeFile(
 	path.join(import.meta.dirname, 'demo-data.json'),
