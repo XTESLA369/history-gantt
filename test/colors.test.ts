@@ -19,13 +19,13 @@ test('parsePalette keeps usable colours and falls back to the default palette', 
 });
 
 test('parseOverrides reads key=colour lines and ignores junk', () => {
-	const overrides = parseOverrides('公式定义=#4f8df5\n实验发现 = #f2994a ; 垃圾行\n=x\n#ff0000');
-	assert.deepEqual(overrides, { '公式定义': '#4f8df5', '实验发现': '#f2994a' });
+	const overrides = parseOverrides('公式=#4f8df5\n实验 = #f2994a ; 垃圾行\n=x\n#ff0000');
+	assert.deepEqual(overrides, { '公式': '#4f8df5', '实验': '#f2994a' });
 	assert.deepEqual(parseOverrides(''), {});
 });
 
 test('buildColorMap gives every key its own colour, deterministically', () => {
-	const keys = ['实验发现', '公式定义', '原创发明'];
+	const keys = ['实验', '公式', '发明'];
 	const first = buildColorMap(keys);
 	const again = buildColorMap([keys[2]!, keys[0]!, keys[1]!]);
 	assert.equal(new Set([...first.values()]).size, 3, 'no two keys share a colour');

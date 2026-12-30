@@ -216,7 +216,7 @@ const NOTES: EntryLike[] = [
 	entry('电学人物/富兰克林风筝.md', {
 		image: '[[franklin.png]]',
 		publishdate: '1752',
-		creationtype: ['实验发现'],
+		creationtype: ['实验'],
 		creatorborn: new Date(1706, 0, 17),
 		creatordeath: new Date(1790, 3, 17),
 		creatorname: '富兰克林',
@@ -224,7 +224,7 @@ const NOTES: EntryLike[] = [
 	entry('电学人物/库仑定律.md', {
 		image: '[[coulomb.png]]',
 		publishdate: '1785',
-		creationtype: ['公式定义'],
+		creationtype: ['公式'],
 		creatorborn: new Date(1736, 5, 14),
 		creatordeath: new Date(1806, 7, 23),
 		creatorname: '库仑',

@@ -6,7 +6,7 @@
 			"creatorborn": "1706-01-17",
 			"creatordeath": "1790-04-17",
 			"publishdate": "1752",
-			"creationtype": ["实验发现"],
+			"creationtype": ["实验"],
 			"introduction": "风筝引雷"
 		}
 	},
@@ -17,7 +17,7 @@
 			"creatorborn": "1736-06-14",
 			"creatordeath": "1806-08-23",
 			"publishdate": "1785",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "F = k q₁q₂ / r²"
 		}
 	},
@@ -28,7 +28,7 @@
 			"creatorborn": "1745-02-18",
 			"creatordeath": "1827-03-05",
 			"publishdate": "1800",
-			"creationtype": ["原创发明"],
+			"creationtype": ["发明"],
 			"introduction": "第一个化学电池"
 		}
 	},
@@ -38,7 +38,7 @@
 			"creatorname": "安培",
 			"creatorborn": "1775-01-20",
 			"creatordeath": "1836-06-10",
-			"creationtype": ["实用方法"],
+			"creationtype": ["方法"],
 			"introduction": "右手螺旋定则"
 		}
 	},
@@ -49,7 +49,7 @@
 			"creatorborn": "1777-08-14",
 			"creatordeath": "1851-03-09",
 			"publishdate": "1820",
-			"creationtype": ["实验发现"],
+			"creationtype": ["实验"],
 			"introduction": "电流的磁效应"
 		}
 	},
@@ -60,7 +60,7 @@
 			"creatorborn": "1789-03-16",
 			"creatordeath": "1854-07-06",
 			"publishdate": "1827",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "I = U / R"
 		}
 	},
@@ -71,7 +71,7 @@
 			"creatorborn": "1791-09-22",
 			"creatordeath": "1867-08-25",
 			"publishdate": "1831",
-			"creationtype": ["实验发现"],
+			"creationtype": ["实验"],
 			"introduction": "电磁感应"
 		}
 	},
@@ -82,7 +82,7 @@
 			"creatorborn": "1804-02-24",
 			"creatordeath": "1865-02-10",
 			"publishdate": "1833",
-			"creationtype": ["实验发现"],
+			"creationtype": ["实验"],
 			"introduction": "感生电流的方向"
 		}
 	},
@@ -93,7 +93,7 @@
 			"creatorborn": "1818-12-24",
 			"creatordeath": "1889-10-11",
 			"publishdate": "1841",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "Q = I²Rt"
 		}
 	},
@@ -103,7 +103,7 @@
 			"creatorname": "基尔霍夫",
 			"creatorborn": "1824-03-12",
 			"creatordeath": "1887-10-17",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "节点电流 / 回路电压"
 		}
 	},
@@ -114,7 +114,7 @@
 			"creatorborn": "1831-06-13",
 			"creatordeath": "1879-11-05",
 			"publishdate": "1865",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "电磁场方程组"
 		}
 	},
@@ -124,7 +124,7 @@
 			"creatorname": "洛伦兹",
 			"creatorborn": "1853-07-18",
 			"creatordeath": "1928-02-04",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "F = qv × B"
 		}
 	},
@@ -135,7 +135,7 @@
 			"creatorborn": "1857-02-22",
 			"creatordeath": "1894-01-01",
 			"publishdate": "1887",
-			"creationtype": ["实验发现"],
+			"creationtype": ["实验"],
 			"introduction": "证实电磁波存在"
 		}
 	},
@@ -146,7 +146,7 @@
 			"creatorborn": "1879-03-14",
 			"creatordeath": "1955-04-18",
 			"publishdate": "1915",
-			"creationtype": ["公式定义"],
+			"creationtype": ["公式"],
 			"introduction": "广义相对论"
 		}
 	}

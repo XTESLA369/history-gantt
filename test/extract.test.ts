@@ -53,7 +53,7 @@ const VAULT_NOTES: EntryLike[] = [
 	entry(`${FOLDER}/富兰克林风筝.md`, {
 		image: '[[🇺🇸富兰克林Franklin（1706年1月17日—1790年4月17日，享年84岁）.png]]',
 		publishdate: '1752',
-		creationtype: ['实验发现'],
+		creationtype: ['实验'],
 		creatorborn: new Date(1706, 0, 17),
 		creatordeath: new Date(1790, 3, 17),
 		creatorname: '富兰克林',
@@ -62,7 +62,7 @@ const VAULT_NOTES: EntryLike[] = [
 	entry(`${FOLDER}/库仑定律.md`, {
 		image: '[[🇫🇷Coulomb库仑（1736年6月14日—1806年8月23日，享年70岁）.png]]',
 		publishdate: '1785',
-		creationtype: ['公式定义'],
+		creationtype: ['公式'],
 		creatorborn: new Date(1736, 5, 14),
 		creatordeath: new Date(1806, 7, 23),
 		creatorname: '库仑',
@@ -77,7 +77,7 @@ const VAULT_NOTES: EntryLike[] = [
 	entry(`${FOLDER}/磁感应强度公式.md`, {
 		image: '无',
 		creatorname: '无',
-		creationtype: ['公式定义'],
+		creationtype: ['公式'],
 	}),
 ];
 
@@ -163,7 +163,7 @@ test('rows are coloured per creationtype value, untyped rows fall back', () => {
 	assert.ok([franklin.color, coulomb.color].every((color) => /^#[0-9a-f]{6}$/i.test(color)));
 	assert.deepEqual(
 		data.legend.map((item) => item.key).sort(),
-		['实验发现', '公式定义'].sort(),
+		['实验', '公式'].sort(),
 	);
 	// The marker for 库仑定律 shares its note's colour.
 	assert.equal(data.markers.find((marker) => marker.label === '库仑定律')!.color, coulomb.color);
@@ -327,14 +327,14 @@ test('group labels are carried into the rows', () => {
 	const data = extractGanttData({
 		config: CONFIG,
 		groups: [
-			{ label: '实验发现', entries: [VAULT_NOTES[0]!] },
-			{ label: '公式定义', entries: [VAULT_NOTES[1]!] },
+			{ label: '实验', entries: [VAULT_NOTES[0]!] },
+			{ label: '公式', entries: [VAULT_NOTES[1]!] },
 		],
 		resolveImage: RESOLVE,
 	});
 	assert.deepEqual(
 		data.rows.map((row) => row.groupLabel),
-		['实验发现', '公式定义'],
+		['实验', '公式'],
 	);
 });
 
