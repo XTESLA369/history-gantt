@@ -59,7 +59,7 @@ export function parseOverrides(text: string): Record<string, string> {
 function parseRgb(color: string): [number, number, number] | null {
 	const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
 	if (hex) {
-		const body = hex[1]!;
+		const body = hex[1];
 		const full =
 			body.length === 3
 				? body
@@ -75,9 +75,9 @@ function parseRgb(color: string): [number, number, number] | null {
 	}
 	const rgb = /^rgba?\(([^)]+)\)$/i.exec(color.trim());
 	if (rgb) {
-		const parts = rgb[1]!.split(/[,\s/]+/).map((p) => Number.parseFloat(p));
+		const parts = rgb[1].split(/[,\s/]+/).map((p) => Number.parseFloat(p));
 		if (parts.length >= 3 && parts.slice(0, 3).every((n) => Number.isFinite(n))) {
-			return [parts[0]!, parts[1]!, parts[2]!];
+			return [parts[0], parts[1], parts[2]];
 		}
 	}
 	return null;
@@ -99,7 +99,7 @@ export function luminance(color: string): number {
 		const value = channel / 255;
 		return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 	});
-	return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+	return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
 /**
@@ -128,7 +128,7 @@ export function buildColorMap(
 	const colors = palette.length > 0 ? palette : DEFAULT_PALETTE;
 	const map = new Map<string, string>();
 	unique.forEach((key, index) => {
-		map.set(key, overrides[key] ?? colors[index % colors.length]!);
+		map.set(key, overrides[key] ?? colors[index % colors.length]);
 	});
 	return map;
 }

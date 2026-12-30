@@ -210,6 +210,7 @@ node preview/build.mjs "/path/to/Your Vault"
 npm install
 npm run build     # tsc --noEmit + esbuild
 npm test          # node --test test/*.test.ts（59 个用例）
+npm run lint      # eslint + eslint-plugin-obsidianmd（Obsidian 官方审核用的那套规则）
 npm run dev       # 监听模式
 ```
 

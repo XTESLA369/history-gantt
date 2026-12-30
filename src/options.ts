@@ -323,9 +323,19 @@ function readEnum<T extends string>(
 	return typeof raw === 'string' && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
 }
 
+function toNumber(raw: unknown): number | null {
+	if (typeof raw === 'number') return raw;
+	if (typeof raw === 'string' && raw.trim() !== '') {
+		const parsed = Number.parseFloat(raw);
+		return Number.isFinite(parsed) ? parsed : null;
+	}
+	return null;
+}
+
 function readNumber(config: BasesViewConfig, key: string, fallback: number, min: number, max: number): number {
-	const raw = config.get(key);
-	const value = typeof raw === 'number' ? raw : Number.parseFloat(String(raw ?? ''));
+	const value = toNumber(config.get(key));
+	if (value === null) return fallback;
+	if (!Number.isFinite(value)) return fallback;
 	if (!Number.isFinite(value)) return fallback;
 	return Math.min(max, Math.max(min, value));
 }
@@ -347,7 +357,7 @@ export function readViewConfig(
 	const fallback = (value: string): string | null => (useFallbacks ? value : null);
 
 	const rotationRaw = config.get('markerRotation');
-	const rotationValue = rotationRaw === 'slanted-60' ? -60 : Number.parseFloat(String(rotationRaw ?? '90'));
+	const rotationValue = rotationRaw === 'slanted-60' ? -60 : (toNumber(rotationRaw) ?? 90);
 
 	return {
 		config: {

@@ -288,11 +288,11 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 			label.style.left = `${placed.x}px`;
 			if (rotation === 0) {
 				label.style.top = `${placed.top}px`;
-				label.style.transform = 'translateX(-50%)';
+				label.classList.add('is-centred');
 			} else if (rotation < 0) {
 				// Slanted up-right: the glyphs rise out of the tick.
 				label.style.top = `${placed.top + placed.textWidth * sinR}px`;
-				label.style.transformOrigin = '0 0';
+				label.classList.add('is-slanted');
 				label.style.transform = `rotate(${rotation}deg)`;
 			} else {
 				// Vertical writing mode: CJK stays upright, Latin rotates by itself.
@@ -400,8 +400,11 @@ function attachWheelZoom(
 			pending = { zoom, anchor: makeAnchor(event.clientX) };
 			if (scheduled) return;
 			scheduled = true;
-			if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
-			else flush();
+			if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+				window.requestAnimationFrame(flush);
+			} else {
+				flush();
+			}
 		},
 		{ passive: false },
 	);

@@ -1,7 +1,7 @@
 {
 	"id": "history-gantt",
 	"name": "History Gantt",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"minAppVersion": "1.10.0",
 	"description": "A Bases view that draws a history timeline gantt chart: bar labels come from any frontmatter property, portraits show up as thumbnails, event markers stagger instead of piling up, every bar gets its own colour, and hovering one entry dims the rest.",
 	"author": "XTESLA369",

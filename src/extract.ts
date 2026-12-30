@@ -129,7 +129,10 @@ export function valueToText(value: unknown): string {
 		}
 		return parts.join(', ');
 	}
-	const text = String(value);
+	// A Bases `Value` only promises a meaningful `toString()`.
+	const textual = value as { toString?: () => string };
+	if (typeof textual.toString !== 'function') return '';
+	const text = textual.toString();
 	return text === 'null' || text === 'undefined' ? '' : text;
 }
 
@@ -224,7 +227,7 @@ function colorKeyOf(entry: EntryLike, config: GanttConfig): string {
 	const raw = propertyText(entry, config.colorProperty);
 	if (!raw) return '';
 	// A list value like `公式定义, 实验发现` still has to map to one colour.
-	return raw.split(/,\s*/)[0]!.trim();
+	return raw.split(/,\s*/)[0].trim();
 }
 
 export function extractGanttData(input: GanttExtractionInput): GanttData {
@@ -324,7 +327,7 @@ export function extractGanttData(input: GanttExtractionInput): GanttData {
 		if (config.colorMode === 'none') {
 			row.color = FALLBACK_COLOR;
 		} else if (config.colorMode === 'row') {
-			row.color = overrides[row.colorKey] ?? rowColors[index % rowColors.length]!;
+			row.color = overrides[row.colorKey] ?? rowColors[index % rowColors.length];
 		} else {
 			row.color = (row.colorKey && colorMap.get(row.colorKey)) || FALLBACK_COLOR;
 		}

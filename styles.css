@@ -354,6 +354,14 @@
 	text-decoration: underline;
 }
 
+.hg-marker-label.is-centred {
+	transform: translateX(-50%);
+}
+
+.hg-marker-label.is-slanted {
+	transform-origin: 0 0;
+}
+
 .hg-marker-label.is-vertical {
 	writing-mode: vertical-rl;
 	text-orientation: mixed;

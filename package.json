@@ -1,6 +1,6 @@
 {
   "name": "history-gantt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Obsidian Bases view: a history timeline gantt chart with property-driven labels, portrait thumbnails and collision-free event markers.",
   "private": true,
   "type": "module",
@@ -8,6 +8,7 @@
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "test": "node --test test/*.test.ts",
+    "lint": "eslint src",
     "deploy": "bash install.sh",
     "preview": "node preview/build.mjs"
   },
@@ -22,8 +23,11 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "esbuild": "^0.24.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "^1.16.0",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.79.0"
   },
   "repository": {
     "type": "git",

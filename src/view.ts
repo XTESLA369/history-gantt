@@ -6,7 +6,7 @@
 import { BasesView, TFile, type QueryController } from 'obsidian';
 
 import { parseOverrides, parsePalette } from './colors.ts';
-import { extractGanttData, valueToText, type EntryLike } from './extract.ts';
+import { extractGanttData, valueToText } from './extract.ts';
 import { readViewConfig, VIEW_TYPE } from './options.ts';
 import {
 	renderHistoryGantt,
@@ -51,8 +51,13 @@ export class HistoryGanttView extends BasesView {
 			this.renderQueued = false;
 			this.render();
 		};
-		if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
-		else window.setTimeout(run, 0);
+		if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+			window.requestAnimationFrame(run);
+		} else if (typeof window !== 'undefined') {
+			window.setTimeout(run, 0);
+		} else {
+			run();
+		}
 	}
 
 	private render(): void {
@@ -63,7 +68,7 @@ export class HistoryGanttView extends BasesView {
 
 		const groups = this.data.groupedData.map((group) => ({
 			label: group.hasKey() ? valueToText(group.key).trim() || null : null,
-			entries: group.entries as unknown as EntryLike[],
+			entries: group.entries,
 		}));
 
 		const data = extractGanttData({
@@ -110,7 +115,7 @@ export class HistoryGanttView extends BasesView {
 
 	/** True when this view is the one the user is looking at. */
 	hasFocus(): boolean {
-		return this.containerEl.contains(document.activeElement);
+		return this.containerEl.contains(activeDocument.activeElement);
 	}
 
 	get isVisible(): boolean {

@@ -21,6 +21,12 @@ export interface GanttDate {
 
 const MONTH_STARTS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 
+/** Text form of a Bases `Value`, which is only ever `toString()`-able. */
+function stringify(value: object): string {
+	const textual = value as { toString?: () => string };
+	return typeof textual.toString === 'function' ? textual.toString() : '';
+}
+
 export function isLeapYear(year: number): boolean {
 	return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
@@ -239,7 +245,7 @@ export function parseDateInput(input: unknown): GanttDate | null {
 	}
 
 	// `StringValue` / `DateValue` both expose the payload through `toString()`.
-	const text = String(input);
+	const text = stringify(input);
 	if (!text || text === 'null' || text === 'undefined') return null;
 	return parseDateString(text);
 }

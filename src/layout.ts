@@ -204,7 +204,7 @@ export function layoutMarkers(markers: MarkerInput[], options: MarkerLayoutOptio
 			);
 			for (let index = 0; index < candidates.length; index++) {
 				if (index >= maxLanes) break;
-				const y0 = candidates[index]!;
+				const y0 = candidates[index];
 				const y1 = y0 + rotatedHeight;
 				const collides = neighbours.some(
 					(box) => y0 < box.y1 + laneGapPx && y1 + laneGapPx > box.y0,

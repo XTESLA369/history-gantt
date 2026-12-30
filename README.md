@@ -227,6 +227,7 @@ or renaming folders does not break it. Twelve layouts are rendered, one per anch
 npm install
 npm run build     # tsc --noEmit + esbuild
 npm test          # node --test test/*.test.ts  (59 tests)
+npm run lint      # eslint with eslint-plugin-obsidianmd
 npm run dev       # watch mode
 npm run preview   # build the standalone preview page (built-in demo data)
 ```
