@@ -8,6 +8,8 @@ import { HistoryGanttView } from './view.ts';
 export default class HistoryGanttPlugin extends Plugin {
 	settings: HistoryGanttSettings = { ...DEFAULT_SETTINGS, defaults: { ...DEFAULT_SETTINGS.defaults } };
 
+	private readonly views = new Set<HistoryGanttView>();
+
 	async onload(): Promise<void> {
 		await this.loadSettings();
 
@@ -20,7 +22,58 @@ export default class HistoryGanttPlugin extends Plugin {
 			options: () => buildViewOptions(this.settings.defaults),
 		});
 
+		this.addCommand({
+			id: 'zoom-in',
+			name: '放大时间轴（横向）',
+			checkCallback: (checking) => {
+				const view = this.activeView();
+				if (!view) return false;
+				if (!checking) view.zoomBy(1);
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'zoom-out',
+			name: '缩小时间轴（横向）',
+			checkCallback: (checking) => {
+				const view = this.activeView();
+				if (!view) return false;
+				if (!checking) view.zoomBy(-1);
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'zoom-fit',
+			name: '时间轴适应宽度（100%）',
+			checkCallback: (checking) => {
+				const view = this.activeView();
+				if (!view) return false;
+				if (!checking) view.zoomFit();
+				return true;
+			},
+		});
+
 		this.addSettingTab(new HistoryGanttSettingTab(this.app, this));
+	}
+
+	/** Called by each view as it is created, so the commands know where to act. */
+	trackView(view: HistoryGanttView): void {
+		this.views.add(view);
+		view.register(() => {
+			this.views.delete(view);
+		});
+	}
+
+	private activeView(): HistoryGanttView | null {
+		const views = [...this.views];
+		if (views.length === 0) return null;
+		const focused = views.find((view) => view.hasFocus());
+		if (focused) return focused;
+		const visible = views.filter((view) => view.isVisible);
+		if (visible.length === 1) return visible[0]!;
+		return visible.at(-1) ?? views.at(-1) ?? null;
 	}
 
 	async loadSettings(): Promise<void> {

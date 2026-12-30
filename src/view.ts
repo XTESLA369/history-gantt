@@ -8,23 +8,31 @@ import { BasesView, TFile, type QueryController } from 'obsidian';
 import { parseOverrides, parsePalette } from './colors.ts';
 import { extractGanttData, valueToText, type EntryLike } from './extract.ts';
 import { readViewConfig, VIEW_TYPE } from './options.ts';
-import { renderHistoryGantt } from './render.ts';
+import {
+	renderHistoryGantt,
+	type GanttController,
+	type ZoomAnchor,
+} from './render.ts';
 import type HistoryGanttPlugin from './main.ts';
 
 export class HistoryGanttView extends BasesView {
 	type = VIEW_TYPE;
 
-	private readonly containerEl: HTMLElement;
+	readonly containerEl: HTMLElement;
+
 	private readonly plugin: HistoryGanttPlugin;
 	private resizeObserver: ResizeObserver | null = null;
 	private lastWidth = 0;
 	private renderQueued = false;
+	private controller: GanttController | null = null;
+	private pendingAnchor: ZoomAnchor | null = null;
 
 	constructor(controller: QueryController, containerEl: HTMLElement, plugin: HistoryGanttPlugin) {
 		super(controller);
 		this.containerEl = containerEl;
 		this.plugin = plugin;
 		this.containerEl.addClass('history-gantt-view');
+		plugin.trackView(this);
 		this.observeSize();
 		this.register(() => {
 			this.resizeObserver?.disconnect();
@@ -69,7 +77,7 @@ export class HistoryGanttView extends BasesView {
 		const width = this.containerEl.clientWidth || 900;
 		this.lastWidth = width;
 
-		renderHistoryGantt(this.containerEl, {
+		this.controller = renderHistoryGantt(this.containerEl, {
 			data,
 			settings: resolved.render,
 			availablePx: width,
@@ -78,14 +86,35 @@ export class HistoryGanttView extends BasesView {
 				void this.app.workspace.openLinkText(path, '', newTab);
 			},
 			onHoverFile: (event, target, path) => this.triggerHover(event, target, path),
-			onZoomChange: (zoom) => this.setZoom(zoom),
+			onZoomChange: (zoom, anchor) => this.setZoom(zoom, anchor),
+			zoomAnchor: this.pendingAnchor ?? undefined,
 		});
+		this.pendingAnchor = null;
 	}
 
-	/** Zoom buttons write straight into the Base's view config, so it sticks. */
-	private setZoom(zoom: number): void {
+	/** Zoom buttons, the wheel and the commands all end up here. */
+	private setZoom(zoom: number, anchor?: ZoomAnchor): void {
+		this.pendingAnchor = anchor ?? null;
 		this.config.set('zoom', zoom);
 		this.scheduleRender();
+	}
+
+	/** Used by the plugin's commands, so they can be bound to any hotkey. */
+	zoomBy(direction: 1 | -1): void {
+		this.controller?.zoomBy(direction);
+	}
+
+	zoomFit(): void {
+		this.controller?.zoomFit();
+	}
+
+	/** True when this view is the one the user is looking at. */
+	hasFocus(): boolean {
+		return this.containerEl.contains(document.activeElement);
+	}
+
+	get isVisible(): boolean {
+		return this.containerEl.isConnected;
 	}
 
 	private resolveImagePath(linkText: string, sourcePath: string): string | null {

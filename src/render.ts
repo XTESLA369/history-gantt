@@ -33,6 +33,23 @@ export interface RenderSettings {
 	fontSize: number;
 }
 
+/** A point on the timeline to keep still while zooming. */
+export interface ZoomAnchor {
+	/** Decimal year under the pointer (or the viewport centre). */
+	t: number;
+	/** Where that year should appear, in px from the left edge of the viewport. */
+	viewOffset: number;
+}
+
+/** Handed back by {@link renderHistoryGantt} so commands can zoom too. */
+export interface GanttController {
+	/** Zoom one step in / out, keeping the viewport centre still. */
+	zoomBy: (direction: 1 | -1) => void;
+	zoomTo: (zoom: number) => void;
+	/** Back to "fit the width". */
+	zoomFit: () => void;
+}
+
 export interface RenderInput {
 	data: GanttData;
 	settings: RenderSettings;
@@ -41,8 +58,10 @@ export interface RenderInput {
 	resolveImageUrl: (path: string) => string | null;
 	onOpenFile: (path: string, newTab: boolean) => void;
 	onHoverFile: (event: MouseEvent, target: HTMLElement, path: string) => void;
-	/** Provided by the view so the zoom buttons can persist the value. */
-	onZoomChange?: (zoom: number) => void;
+	/** Provided by the view so the zoom buttons / wheel can persist the value. */
+	onZoomChange?: (zoom: number, anchor?: ZoomAnchor) => void;
+	/** Restores the scroll position after a zoom, so the chart does not jump. */
+	zoomAnchor?: ZoomAnchor;
 }
 
 const AXIS_HEIGHT = 26;
@@ -55,16 +74,25 @@ type Slot =
 	| { kind: 'group'; label: string; top: number }
 	| { kind: 'row'; row: GanttRow; top: number };
 
-export function renderHistoryGantt(container: HTMLElement, input: RenderInput): void {
+export function renderHistoryGantt(container: HTMLElement, input: RenderInput): GanttController {
 	const { data, settings } = input;
+	const noop: GanttController = {
+		zoomBy: () => undefined,
+		zoomTo: () => undefined,
+		zoomFit: () => undefined,
+	};
 	container.empty();
 	const root = container.createDiv({ cls: 'history-gantt' });
+
+	// Filled in below (it needs the scale and the scroll box); the header only
+	// reads it when a button is clicked.
+	let controller: GanttController = noop;
 
 	const hasTitle = settings.title.trim().length > 0;
 	if (hasTitle || input.onZoomChange) {
 		const head = root.createDiv({ cls: 'history-gantt__head' });
 		if (hasTitle) head.createDiv({ cls: 'history-gantt__title', text: settings.title.trim() });
-		if (input.onZoomChange) renderZoomControls(head, settings.zoom, input.onZoomChange);
+		if (input.onZoomChange) renderZoomControls(head, settings.zoom, () => controller);
 	}
 
 	if (data.rows.length === 0 && data.markers.length === 0) {
@@ -77,7 +105,7 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 		for (const warning of data.warnings) {
 			empty.createDiv({ cls: 'history-gantt__warning', text: `· ${warning}` });
 		}
-		return;
+		return noop;
 	}
 
 	if (settings.showLegend && data.legend.length > 1) {
@@ -277,6 +305,37 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 		}
 	}
 
+	// --- horizontal zoom -----------------------------------------------------------
+	const makeAnchor = (clientX?: number): ZoomAnchor | undefined => {
+		if (typeof scroll.getBoundingClientRect !== 'function') return undefined;
+		const rect = scroll.getBoundingClientRect();
+		const viewOffset = clientX === undefined ? rect.width / 2 : clientX - rect.left;
+		const plotX = (scroll.scrollLeft || 0) + viewOffset - gutterPx;
+		return { t: scale.minT + (plotX - scale.padLeftPx) / scale.pxPerYear, viewOffset };
+	};
+
+	const applyZoom = (zoom: number, anchor?: ZoomAnchor): void => {
+		if (!input.onZoomChange) return;
+		const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 100) / 100));
+		if (Math.abs(clamped - settings.zoom) < 0.005) return;
+		input.onZoomChange(clamped, anchor);
+	};
+
+	controller = {
+		zoomBy: (direction) => applyZoom(stepZoom(settings.zoom, direction), makeAnchor()),
+		zoomTo: (zoom) => applyZoom(zoom, makeAnchor()),
+		zoomFit: () => applyZoom(1, makeAnchor()),
+	};
+
+	// After a zoom the same year stays under the pointer instead of the chart
+	// jumping back to its left edge.
+	if (input.zoomAnchor && typeof scroll.scrollLeft === 'number') {
+		const { t, viewOffset } = input.zoomAnchor;
+		scroll.scrollLeft = Math.max(0, gutterPx + scale.x(t) - viewOffset);
+	}
+
+	if (input.onZoomChange) attachWheelZoom(root, settings.zoom, makeAnchor, applyZoom);
+
 	// --- hover focus --------------------------------------------------------------
 	if (settings.focusOnHover) attachFocusMode(root);
 
@@ -297,6 +356,55 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 		const hintBox = root.createDiv({ cls: 'history-gantt__hints' });
 		for (const hint of hints) hintBox.createDiv({ cls: 'history-gantt__hint', text: `· ${hint}` });
 	}
+
+	return controller;
+}
+
+/**
+ * Wheel zoom.
+ *
+ * `Shift + wheel` already scrolls sideways in Electron and `Ctrl/⌘ + wheel`
+ * zooms the whole app, so the horizontal zoom takes both modifiers at once —
+ * `Ctrl/⌘ + Shift + wheel` (or `Alt + Shift + wheel` where ⌘ is taken).
+ */
+function attachWheelZoom(
+	root: HTMLElement,
+	currentZoom: number,
+	makeAnchor: (clientX?: number) => ZoomAnchor | undefined,
+	applyZoom: (zoom: number, anchor?: ZoomAnchor) => void,
+): void {
+	let pending: { zoom: number; anchor?: ZoomAnchor } | null = null;
+	let scheduled = false;
+
+	const flush = (): void => {
+		scheduled = false;
+		if (!pending) return;
+		const { zoom, anchor } = pending;
+		pending = null;
+		applyZoom(zoom, anchor);
+	};
+
+	root.addEventListener(
+		'wheel',
+		(event) => {
+			const modifier =
+				((event.ctrlKey || event.metaKey) && event.shiftKey) || (event.altKey && event.shiftKey);
+			if (!modifier || event.deltaY === 0) return;
+			event.preventDefault();
+			event.stopPropagation();
+
+			// Trackpad pinch sends many small deltas, a wheel sends ±100 — the
+			// exponential keeps both usable.
+			const factor = Math.min(1.6, Math.max(0.625, Math.exp(-event.deltaY * 0.0025)));
+			const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, currentZoom * factor));
+			pending = { zoom, anchor: makeAnchor(event.clientX) };
+			if (scheduled) return;
+			scheduled = true;
+			if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+			else flush();
+		},
+		{ passive: false },
+	);
 }
 
 const GUTTER_FONT_SIZE = 12;
@@ -321,7 +429,7 @@ export function stepZoom(current: number, direction: 1 | -1): number {
 function renderZoomControls(
 	parent: HTMLElement,
 	zoom: number,
-	onZoomChange: (zoom: number) => void,
+	controller: () => GanttController,
 ): void {
 	const box = parent.createDiv({ cls: 'history-gantt__zoom' });
 
@@ -338,15 +446,15 @@ function renderZoomControls(
 		return el;
 	};
 
-	button('−', '缩小时间轴', () => onZoomChange(stepZoom(zoom, -1)));
+	button('−', '缩小时间轴（⌘/Ctrl + Shift + 滚轮，或 Alt + Shift + 滚轮）', () => controller().zoomBy(-1));
 
 	const value = box.createSpan({ cls: 'hg-zoom__value', text: `${Math.round(zoom * 100)}%` });
-	value.setAttribute('title', '当前横向缩放比例');
+	value.setAttribute('title', '当前横向缩放比例（点「适应宽度」回到 100%）');
 
-	button('＋', '放大时间轴', () => onZoomChange(stepZoom(zoom, 1)));
+	button('＋', '放大时间轴（⌘/Ctrl + Shift + 滚轮，或 Alt + Shift + 滚轮）', () => controller().zoomBy(1));
 
 	if (Math.abs(zoom - 1) > 0.001) {
-		button('适应宽度', '回到适应宽度', () => onZoomChange(1), 'hg-zoom__btn--fit');
+		button('适应宽度', '回到适应宽度（100%）', () => controller().zoomFit(), 'hg-zoom__btn--fit');
 	}
 }
 

@@ -23,6 +23,11 @@ class FakeEl {
 	/** Set directly (`img.src = …`) by the renderer. */
 	src = '';
 	parent: FakeEl | null = null;
+	scrollLeft = 0;
+
+	getBoundingClientRect(): { left: number; top: number; width: number; height: number; right: number; bottom: number } {
+		return { left: 0, top: 0, width: 1100, height: 600, right: 1100, bottom: 600 };
+	}
 
 	constructor(tag: string) {
 		this.tag = tag;
@@ -479,6 +484,115 @@ test('the zoom buttons report a new horizontal zoom', () => {
 	click('−');
 	click('适应宽度');
 	assert.deepEqual(zoomed, [2.5, 1.6, 1]);
+});
+
+test('Shift + Ctrl/⌘ + wheel zooms horizontally, plain Shift + wheel scrolls', () => {
+	const zoomed: Array<{ zoom: number; anchor?: { t: number; viewOffset: number } }> = [];
+	const container = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries: NOTES }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	renderHistoryGantt(container as unknown as HTMLElement, {
+		data,
+		settings: { ...SETTINGS, zoom: 1 },
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: () => undefined,
+		onHoverFile: () => undefined,
+		onZoomChange: (zoom, anchor) => zoomed.push({ zoom, anchor }),
+	});
+
+	const chart = container.findAll('history-gantt')[0]!;
+	const wheel = chart.listeners.wheel?.[0];
+	assert.ok(wheel, 'a wheel listener is attached');
+
+	const fire = (event: Record<string, unknown>): { prevented: boolean } => {
+		const flags = { prevented: false, stopped: false };
+		wheel!({
+			deltaY: -100,
+			clientX: 400,
+			ctrlKey: false,
+			metaKey: false,
+			shiftKey: false,
+			altKey: false,
+			preventDefault: () => {
+				flags.prevented = true;
+			},
+			stopPropagation: () => {
+				flags.stopped = true;
+			},
+			...event,
+		});
+		return { prevented: flags.prevented };
+	};
+
+	// Horizontal scrolling keeps working: we must not swallow it.
+	assert.equal(fire({ shiftKey: true }).prevented, false);
+	assert.equal(fire({ metaKey: true }).prevented, false, '⌘+wheel stays the app zoom');
+	assert.equal(zoomed.length, 0);
+
+	// Zoom in with ⌘/Ctrl + Shift, out with Alt + Shift.
+	assert.equal(fire({ ctrlKey: true, shiftKey: true }).prevented, true);
+	assert.equal(zoomed.length, 1);
+	assert.ok(zoomed[0]!.zoom > 1.2 && zoomed[0]!.zoom < 1.5, `zoom in, got ${zoomed[0]!.zoom}`);
+	assert.ok(zoomed[0]!.anchor, 'the pointer position is remembered');
+	assert.ok(zoomed[0]!.anchor!.t > 1700 && zoomed[0]!.anchor!.t < 1900);
+
+	fire({ altKey: true, shiftKey: true, deltaY: 100 });
+	assert.equal(zoomed.length, 2);
+	assert.ok(zoomed[1]!.zoom < 1, 'wheel down zooms out');
+});
+
+test('the controller lets commands zoom without the mouse', () => {
+	const zoomed: number[] = [];
+	const container = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries: NOTES }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	const controller = renderHistoryGantt(container as unknown as HTMLElement, {
+		data,
+		settings: { ...SETTINGS, zoom: 2 },
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: () => undefined,
+		onHoverFile: () => undefined,
+		onZoomChange: (zoom) => zoomed.push(zoom),
+	});
+
+	controller.zoomBy(1);
+	controller.zoomBy(-1);
+	controller.zoomFit();
+	assert.deepEqual(zoomed, [2.5, 1.6, 1]);
+});
+
+test('a zoom keeps the year under the pointer instead of jumping to the left edge', () => {
+	const container = render(NOTES, { zoom: 3 }, {});
+	// Rendering with an anchor restores the scroll offset.
+	const scroll = container.findAll('history-gantt__scroll')[0]!;
+	assert.equal(scroll.scrollLeft, 0, 'without an anchor nothing is scrolled');
+
+	const second = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries: NOTES }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	renderHistoryGantt(second as unknown as HTMLElement, {
+		data,
+		settings: { ...SETTINGS, zoom: 3 },
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: () => undefined,
+		onHoverFile: () => undefined,
+		onZoomChange: () => undefined,
+		zoomAnchor: { t: 1785, viewOffset: 200 },
+	});
+	const scrolled = second.findAll('history-gantt__scroll')[0]!;
+	assert.ok(scrolled.scrollLeft > 0, 'the chart scrolls so 1785 stays under the pointer');
 });
 
 test('zoom widens the canvas so the timeline scrolls instead of cramping', () => {
