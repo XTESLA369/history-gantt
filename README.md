@@ -52,6 +52,7 @@ bash install.sh "/path/to/Your Vault"
 | 事件标签防重叠 | 标签层数 | 0–8，`0` 表示只留圆点（标签靠悬停看） |
 | | 标签方向 | 水平 / 斜向上 30° / 45° / 60° / 竖排（向下读） |
 | | 显示事件竖线 | 开 / 关 |
+| 交互 | **悬停聚焦** | 开（默认）/ 关。鼠标悬浮到条形、头像或事件竖线上时，其他条目淡出成灰色，只留当前这一条（以及属于同一篇笔记的竖线和标签）保持原色，条叠在一起时也能一眼看清对应关系 |
 | 版式 | 标题、行排序、行高、配色图例 | |
 
 ### 推荐的 `.base` 片段
@@ -75,6 +76,7 @@ views:
     labelPosition: inside
     markerLanes: 3
     markerRotation: 90
+    focusOnHover: true
     showMarkerLines: true
     sortOrder: start
     rowHeight: 28
@@ -143,6 +145,7 @@ node preview/build.mjs "/path/to/Your Vault"
 | `#F` | 斜向上 45° 事件标签 |
 | `#G` | 大号缩略图塞进条形（32px / 行高 40） |
 | `#H` | 不显示头像 |
+| `#I` | 悬停聚焦效果（脚本模拟悬浮在「安培」上） |
 
 `index.html#B` 这样的锚点可以只渲染单个方案。
 

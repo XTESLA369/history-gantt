@@ -313,6 +313,28 @@
 	line-height: 1.1;
 }
 
+/* --- hover focus mode ------------------------------------------------------ */
+
+.history-gantt.is-focusing .hg-bar,
+.history-gantt.is-focusing .hg-point,
+.history-gantt.is-focusing .hg-thumb--gutter,
+.history-gantt.is-focusing .hg-avatar-slot,
+.history-gantt.is-focusing .hg-markerline,
+.history-gantt.is-focusing .hg-marker-dot,
+.history-gantt.is-focusing .hg-marker-label,
+.history-gantt.is-focusing .hg-rowlabel,
+.history-gantt.is-focusing .hg-bar__label--outside {
+	opacity: 0.25;
+	filter: grayscale(0.85);
+	transition: opacity 110ms ease, filter 110ms ease;
+}
+
+/* Same specificity as the rule above, but later: the hovered entry wins. */
+.history-gantt.is-focusing .is-focused {
+	opacity: 1;
+	filter: none;
+}
+
 /* --- misc ----------------------------------------------------------------- */
 
 .is-clickable {

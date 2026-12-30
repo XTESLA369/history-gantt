@@ -257,6 +257,12 @@ test('colorMode row gives every row its own colour', () => {
 	});
 	const colors = data.rows.map((row) => row.color);
 	assert.equal(new Set(colors).size, colors.length);
+
+	// A marker inherits the colour of the row it belongs to.
+	const coulomb = data.rows.find((row) => row.title === '库仑')!;
+	const coulombMarker = data.markers.find((marker) => marker.label === '库仑定律')!;
+	assert.equal(coulombMarker.color, coulomb.color);
+	assert.notEqual(coulombMarker.color, FALLBACK_COLOR);
 });
 
 test('the left column can show any frontmatter property', () => {

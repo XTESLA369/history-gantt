@@ -20,6 +20,8 @@ export interface RenderSettings {
 	markerLanes: number;
 	/** Label rotation in degrees: 0 = horizontal, 45 = slanted, 90 = vertical. */
 	markerRotation: number;
+	/** Hovering an event or bar greys out everything else. */
+	focusOnHover: boolean;
 	labelPosition: 'inside' | 'right' | 'left';
 	/** Where the portrait goes: inside the bar, in the left column, or nowhere. */
 	thumbPlacement: 'bar' | 'gutter' | 'none';
@@ -268,6 +270,9 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 		}
 	}
 
+	// --- hover focus --------------------------------------------------------------
+	if (settings.focusOnHover) attachFocusMode(root);
+
 	// --- hints -------------------------------------------------------------------
 	const hints = [...data.warnings];
 	if (markerLayout.overflow.length > 0) {
@@ -486,6 +491,9 @@ function firstGlyph(text: string): string {
 function bindOpen(el: HTMLElement, path: string, input: RenderInput): void {
 	el.classList.add('is-clickable');
 	el.setAttribute('tabindex', '0');
+	// Hover focus compares these, so a bar, its portrait and its event marker
+	// all light up together.
+	el.setAttribute('data-hg-path', path);
 	el.addEventListener('click', (event) => {
 		event.preventDefault();
 		event.stopPropagation();
@@ -504,6 +512,50 @@ function bindOpen(el: HTMLElement, path: string, input: RenderInput): void {
 		}
 	});
 	bindHover(el, path, input);
+}
+
+/**
+ * Hover focus: while the pointer is over a bar / portrait / event marker, every
+ * other entry fades to grey so overlapping spans stay tellable apart.
+ *
+ * Everything that belongs to the hovered note (its bar, its portrait and its
+ * event marker) keeps full colour.
+ */
+function attachFocusMode(root: HTMLElement): void {
+	let current: string | null = null;
+
+	const clear = (): void => {
+		root.classList.remove('is-focusing');
+		if (typeof root.querySelectorAll !== 'function') return;
+		root.querySelectorAll('.is-focused').forEach((el) => el.classList.remove('is-focused'));
+	};
+
+	const focus = (path: string): void => {
+		root.classList.add('is-focusing');
+		if (typeof root.querySelectorAll !== 'function') return;
+		root.querySelectorAll('.is-focused').forEach((el) => el.classList.remove('is-focused'));
+		const escaped =
+			typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+				? CSS.escape(path)
+				: path.replace(/["\\]/g, '\\$&');
+		root.querySelectorAll(`[data-hg-path="${escaped}"]`).forEach((el) => el.classList.add('is-focused'));
+	};
+
+	root.addEventListener('mouseover', (event) => {
+		const target = event.target as (HTMLElement & { closest?: (selector: string) => HTMLElement | null }) | null;
+		const host = target && typeof target.closest === 'function' ? target.closest('[data-hg-path]') : null;
+		const path = host?.getAttribute('data-hg-path') ?? null;
+		if (path === current) return;
+		current = path;
+		if (path) focus(path);
+		else clear();
+	});
+
+	// Leaving the chart (or the whole view) drops the focus again.
+	root.addEventListener('mouseleave', () => {
+		current = null;
+		clear();
+	});
 }
 
 function bindHover(el: HTMLElement, path: string, input: RenderInput): void {

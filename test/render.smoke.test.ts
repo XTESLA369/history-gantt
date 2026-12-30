@@ -22,6 +22,7 @@ class FakeEl {
 	textContent = '';
 	/** Set directly (`img.src = …`) by the renderer. */
 	src = '';
+	parent: FakeEl | null = null;
 
 	constructor(tag: string) {
 		this.tag = tag;
@@ -54,6 +55,46 @@ class FakeEl {
 		this.attrs[key] = String(value);
 	}
 
+	getAttribute(key: string): string | null {
+		return this.attrs[key] ?? null;
+	}
+
+	/** Only the `[data-hg-path]` form is needed by the focus mode. */
+	closest(selector: string): FakeEl | null {
+		if (selector !== '[data-hg-path]') return null;
+		let node: FakeEl | null = this;
+		while (node) {
+			if ('data-hg-path' in node.attrs) return node;
+			node = node.parent;
+		}
+		return null;
+	}
+
+	querySelectorAll(selector: string): FakeEl[] {
+		const attribute = /^\[data-hg-path="(.*)"\]$/.exec(selector);
+		if (attribute) {
+			const wanted = attribute[1]!.replace(/\\(.)/g, '$1');
+			return this.findAllDeep((el) => el.attrs['data-hg-path'] === wanted);
+		}
+		if (selector.startsWith('.')) {
+			const cls = selector.slice(1);
+			return this.findAllDeep((el) => el.classes.has(cls));
+		}
+		return [];
+	}
+
+	findAllDeep(predicate: (el: FakeEl) => boolean): FakeEl[] {
+		const found: FakeEl[] = [];
+		const walk = (node: FakeEl): void => {
+			for (const child of node.children) {
+				if (predicate(child)) found.push(child);
+				walk(child);
+			}
+		};
+		walk(this);
+		return found;
+	}
+
 	addEventListener(type: string, callback: (event: unknown) => void): void {
 		(this.listeners[type] ??= []).push(callback);
 	}
@@ -73,6 +114,7 @@ class FakeEl {
 			if (opts.cls) opts.cls.split(/\s+/).filter(Boolean).forEach((cls) => child.classes.add(cls));
 			if (typeof opts.text === 'string') child.textContent = opts.text;
 		}
+		child.parent = this;
 		this.children.push(child);
 		return child;
 	}
@@ -156,6 +198,7 @@ const SETTINGS: RenderSettings = {
 	showMarkerLines: true,
 	markerLanes: 3,
 	markerRotation: 90,
+	focusOnHover: true,
 	labelPosition: 'inside',
 	thumbPlacement: 'gutter',
 	thumbSize: 24,
@@ -368,6 +411,39 @@ test('an empty base explains itself instead of rendering nothing', () => {
 	const root = render([]);
 	assert.ok(root.find('history-gantt__empty'));
 	assert.ok(root.findAll('history-gantt__warning').length >= 1);
+});
+
+test('hovering an entry greys out everything else', () => {
+	const container = render(NOTES);
+	const chart = container.findAll('history-gantt')[0]!;
+	const bars = chart.findAll('hg-bar');
+	assert.equal(bars[1]!.attrs['data-hg-path'], '电学人物/库仑定律.md');
+
+	// The bar, its portrait slot, its marker line, dot and label all share the path.
+	const coulomb = chart.querySelectorAll('[data-hg-path="电学人物/库仑定律.md"]');
+	assert.ok(coulomb.length >= 3, `expected bar + marker elements, got ${coulomb.length}`);
+
+	for (const listener of chart.listeners.mouseover ?? []) listener({ target: bars[1]! });
+	assert.equal(chart.classes.has('is-focusing'), true);
+	assert.ok(coulomb.every((el) => el.classes.has('is-focused')), 'the hovered note stays in colour');
+
+	const dimmed = bars.filter((bar) => !bar.classes.has('is-focused'));
+	assert.equal(dimmed.length, 2, 'the other bars are left un-focused (and so get dimmed by CSS)');
+	assert.deepEqual(
+		chart.querySelectorAll('.is-focused').map((el) => el.attrs['data-hg-path']),
+		coulomb.map((el) => el.attrs['data-hg-path']),
+	);
+
+	for (const listener of chart.listeners.mouseleave ?? []) listener({});
+	assert.equal(chart.classes.has('is-focusing'), false);
+	assert.equal(chart.querySelectorAll('.is-focused').length, 0);
+});
+
+test('focus mode leaves the rest of the chart alone when switched off', () => {
+	const container = render(NOTES, { focusOnHover: false });
+	const chart = container.findAll('history-gantt')[0]!;
+	assert.equal((chart.listeners.mouseover ?? []).length, 0, 'no focus listener is attached');
+	assert.equal((chart.listeners.mouseleave ?? []).length, 0);
 });
 
 test('clicking a bar opens the note and hovering previews it', () => {

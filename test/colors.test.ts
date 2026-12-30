@@ -7,6 +7,7 @@ import {
 	DEFAULT_PALETTE,
 	parseOverrides,
 	parsePalette,
+	rowPalette,
 	withAlpha,
 } from '../src/colors.ts';
 
@@ -42,6 +43,18 @@ test('buildColorMap wraps around the palette and honours overrides', () => {
 	const overridden = buildColorMap(['a', 'b'], ['#111111', '#222222'], { b: '#abcdef' });
 	assert.equal(overridden.get('b'), '#abcdef');
 	assert.ok(overridden.get('a') === '#111111' || overridden.get('a') === '#222222');
+});
+
+test('rowPalette keeps the palette for short lists and spreads hues for long ones', () => {
+	assert.deepEqual(rowPalette(3), DEFAULT_PALETTE);
+	assert.equal(rowPalette(20).length, 20);
+	assert.equal(new Set(rowPalette(20)).size, 20, 'twenty rows get twenty different colours');
+	assert.ok(rowPalette(20).every((color) => /^#[0-9a-f]{6}$/.test(color)));
+	// Evenly spaced hues produce readable bars, not near-black or near-white.
+	assert.ok(rowPalette(20).every((color) => {
+		const text = contrastText(color);
+		return text === '#ffffff' || text === '#12161f';
+	}));
 });
 
 test('contrastText picks readable text for light and dark bars', () => {

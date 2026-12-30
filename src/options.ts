@@ -230,6 +230,18 @@ export function buildViewOptions(defaults: FieldDefaults): BasesAllOptions[] {
 		},
 		{
 			type: 'group',
+			displayName: '交互',
+			items: [
+				{
+					type: 'toggle',
+					key: 'focusOnHover',
+					displayName: '悬停聚焦（其他条形/事件灰显）',
+					default: true,
+				},
+			],
+		},
+		{
+			type: 'group',
 			displayName: '版式',
 			items: [
 				{
@@ -355,6 +367,7 @@ export function readViewConfig(
 			showMarkerLines: readBoolean(config, 'showMarkerLines', true),
 			markerLanes: readNumber(config, 'markerLanes', 3, 0, 8),
 			markerRotation: Number.isFinite(rotationValue) ? rotationValue : 90,
+			focusOnHover: readBoolean(config, 'focusOnHover', true),
 			labelPosition: readEnum(config, 'labelPosition', LABEL_POSITIONS, 'inside'),
 			thumbPlacement: readEnum(config, 'thumbPlacement', THUMB_PLACEMENTS, 'bar'),
 			thumbSize: readNumber(config, 'thumbSize', 24, 0, 48),

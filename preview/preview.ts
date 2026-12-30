@@ -79,6 +79,13 @@ function entry(note: { path: string; frontmatter: Record<string, unknown> }): En
 			if (propertyId === 'file.name') return value(note.path);
 			if (propertyId === 'file.basename') return value(basename);
 			if (propertyId === 'file.path') return value(note.path);
+			// Mirrors the `creatorage` formula in the vault's own Base file.
+			if (propertyId === 'formula.creatorage') {
+				const born = Date.parse(String(note.frontmatter.creatorborn ?? ''));
+				const death = Date.parse(String(note.frontmatter.creatordeath ?? ''));
+				if (!Number.isFinite(born) || !Number.isFinite(death)) return null;
+				return value(Math.floor((death - born) / 31557600000));
+			}
 			if (!propertyId.startsWith('note.')) return null;
 			const key = propertyId.slice('note.'.length);
 			return key in note.frontmatter ? value(note.frontmatter[key]) : null;
@@ -109,6 +116,7 @@ const BASE_SETTINGS: RenderSettings = {
 	showMarkerLines: true,
 	markerLanes: 3,
 	markerRotation: 90,
+	focusOnHover: true,
 	labelPosition: 'inside',
 	thumbPlacement: 'bar',
 	thumbSize: 24,
@@ -129,7 +137,7 @@ function draw(
 	title: string,
 	overrides: Partial<RenderSettings>,
 	configOverrides: Partial<GanttConfig> = {},
-): void {
+): HTMLElement {
 	const host = document.createElement('section');
 	host.className = 'preview-case';
 	const heading = document.createElement('h2');
@@ -154,6 +162,7 @@ function draw(
 		onOpenFile: () => undefined,
 		onHoverFile: () => undefined,
 	});
+	return mount;
 }
 
 polyfillDom();
@@ -181,6 +190,12 @@ const CASES: Array<[string, string, Partial<RenderSettings>, Partial<GanttConfig
 		{ title: '大号条形缩略图', thumbSize: 32, rowHeight: 40, markerLanes: 2 },
 	],
 	['H', 'H · 不显示头像，只用属性色块', { title: '无头像', thumbPlacement: 'none' }],
+	[
+		'J',
+		'J · 每行一个颜色 + 左侧列显示 formula.creatorage（享年）',
+		{ title: '每行一个颜色' },
+		{ colorMode: 'row', leftColumnProperty: 'formula.creatorage' },
+	],
 ];
 
 // `#B` renders a single case, which makes screenshotting / comparing easy.
@@ -188,4 +203,12 @@ const wanted = location.hash.replace('#', '').toUpperCase();
 for (const [key, label, overrides, configOverrides] of CASES) {
 	if (wanted && wanted !== key) continue;
 	draw(label, overrides, configOverrides ?? {});
+}
+
+// Case I cannot be triggered by a real pointer in a screenshot, so it fakes the
+// hover event the focus mode listens to.
+if (!wanted || wanted === 'I') {
+	const mount = draw('I · 悬停聚焦：悬浮「安培」时其他条目灰显', { title: '悬停聚焦' });
+	const bars = mount.querySelectorAll<HTMLElement>('.hg-bar');
+	bars[3]?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
 }

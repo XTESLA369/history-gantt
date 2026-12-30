@@ -137,5 +137,32 @@ function compareKeys(a: string, b: string): number {
 	return a.localeCompare(b, 'zh-Hans-CN') || (a < b ? -1 : a > b ? 1 : 0);
 }
 
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+	const a = (saturation / 100) * Math.min(lightness / 100, 1 - lightness / 100);
+	const channel = (n: number): string => {
+		const k = (n + hue / 30) % 12;
+		const value = lightness / 100 - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+		return Math.round(255 * value)
+			.toString(16)
+			.padStart(2, '0');
+	};
+	return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/**
+ * Colours for the "one colour per row" mode.
+ *
+ * Up to `palette.length` rows the palette is used as-is; beyond that the rows
+ * would start repeating, so the hues are spread evenly around the colour wheel
+ * instead — 17 rows get 17 different colours.
+ */
+export function rowPalette(count: number, palette: string[] = DEFAULT_PALETTE): string[] {
+	const base = palette.length > 0 ? palette : DEFAULT_PALETTE;
+	if (count <= base.length) return base;
+	return Array.from({ length: count }, (_, index) =>
+		hslToHex((index * 360) / count + 14, 64, 57),
+	);
+}
+
 /** Colour for a key that is not in the map (rows without the property). */
 export const FALLBACK_COLOR = '#7f8c9b';

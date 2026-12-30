@@ -8,7 +8,7 @@
 
 import type { BasesPropertyId } from 'obsidian';
 
-import { buildColorMap, contrastText, DEFAULT_PALETTE, FALLBACK_COLOR } from './colors.ts';
+import { buildColorMap, contrastText, DEFAULT_PALETTE, FALLBACK_COLOR, rowPalette } from './colors.ts';
 import { padDomain, parseDateInput } from './dates.ts';
 import { sortRows, type SortMode, type TimeRange } from './layout.ts';
 
@@ -319,16 +319,22 @@ export function extractGanttData(input: GanttExtractionInput): GanttData {
 	}));
 
 	const sorted = sortRows(rows, config.sort);
+	const rowColors = config.colorMode === 'row' ? rowPalette(sorted.length, palette) : palette;
 	sorted.forEach((row, index) => {
 		if (config.colorMode === 'none') {
 			row.color = FALLBACK_COLOR;
 		} else if (config.colorMode === 'row') {
-			row.color = overrides[row.colorKey] ?? palette[index % palette.length]!;
+			row.color = overrides[row.colorKey] ?? rowColors[index % rowColors.length]!;
 		} else {
 			row.color = (row.colorKey && colorMap.get(row.colorKey)) || FALLBACK_COLOR;
 		}
 		row.textColor = contrastText(row.color);
 	});
+
+	// In per-row mode an event marker borrows the colour of the row it came from,
+	// so `publishdate` of 库仑定律 is drawn in 库仑's colour.
+	const colorByPath = new Map<string, string>();
+	for (const row of sorted) if (!colorByPath.has(row.path)) colorByPath.set(row.path, row.color);
 
 	const markers: GanttMarker[] = allMarkers
 		.map((marker) => ({
@@ -337,7 +343,7 @@ export function extractGanttData(input: GanttExtractionInput): GanttData {
 				config.colorMode === 'none'
 					? FALLBACK_COLOR
 					: config.colorMode === 'row'
-						? FALLBACK_COLOR
+						? (colorByPath.get(marker.path) ?? FALLBACK_COLOR)
 						: (marker.colorKey && colorMap.get(marker.colorKey)) || FALLBACK_COLOR,
 		}))
 		.sort((a, b) => a.t - b.t || a.label.localeCompare(b.label, 'zh-Hans-CN'));
