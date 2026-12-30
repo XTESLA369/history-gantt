@@ -62,6 +62,8 @@ jobs:
           name: ${{ steps.version.outputs.tag }}
           fail_on_unmatched_files: true
           body: |
+            ![History Gantt](https://raw.githubusercontent.com/XTESLA369/history-gantt/main/cover.png)
+
             ## History Gantt ${{ steps.version.outputs.tag }}
 
             A **Bases view** that draws a history timeline gantt chart — person lifespans as

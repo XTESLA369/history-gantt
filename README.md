@@ -1,5 +1,7 @@
 # History Gantt
 
+![History Gantt](cover.png)
+
 一个 **Obsidian Bases 视图**（和 Mermaid Base Views 平级的自定义视图类型），专门用来画
 「人物 / 事件」类历史时间线。它不生成 mermaid 文本，而是直接自绘 SVG 级别的 DOM，
 因此解决了 mermaid gantt 一直做不到的几件事：
