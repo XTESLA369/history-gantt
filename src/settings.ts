@@ -38,20 +38,9 @@ export const DEFAULT_FIELD_DEFAULTS: FieldDefaults = {
 	tooltipProperty: 'note.introduction',
 };
 
-/**
- * Colour overrides matching the `another view's group colors` already configured in
- * the vault's own Base file, so the chart agrees with the table view.
- */
-const DEFAULT_COLOR_OVERRIDES = [
-	'实验发现=#EB0000',
-	'公式定义=#5EF109',
-	'原创发明=#00AAFF',
-	'实用方法=#F0D000',
-].join('\n');
-
 export const DEFAULT_SETTINGS: HistoryGanttSettings = {
 	useFallbackDefaults: true,
 	defaults: { ...DEFAULT_FIELD_DEFAULTS },
 	palette: DEFAULT_PALETTE.join(', '),
-	colorOverrides: DEFAULT_COLOR_OVERRIDES,
+	colorOverrides: '',
 };

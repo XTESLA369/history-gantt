@@ -1,6 +1,6 @@
 {
   "name": "history-gantt",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Obsidian Bases view: a history timeline gantt chart with property-driven labels, portrait thumbnails and collision-free event markers.",
   "private": true,
   "type": "module",
@@ -24,5 +24,13 @@
     "esbuild": "^0.24.2",
     "obsidian": "^1.16.0",
     "typescript": "^5.7.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XTESLA369/history-gantt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/XTESLA369/history-gantt/issues"
+  },
+  "homepage": "https://github.com/XTESLA369/history-gantt#readme"
 }

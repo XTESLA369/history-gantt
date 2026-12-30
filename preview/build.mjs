@@ -3,18 +3,23 @@
  * the chart with real notes from an Obsidian vault, so the layout can be
  * eyeballed without installing anything.
  *
- *   node preview/build.mjs "/path/to/Obsidian Vault"
+ *   node preview/build.mjs                       # built-in demo data, no vault needed
+ *   node preview/build.mjs "/path/to/Your Vault" # draw your own notes instead
  *
- * Notes are discovered by their frontmatter (`creatorborn` / `creatorname`), so
- * renaming or moving folders inside the vault does not break the preview.
+ * With a vault the notes are discovered by their frontmatter (`creatorborn` /
+ * `creatorname`), so renaming or moving folders inside the vault does not break
+ * the preview.
  */
 import { readFile, readdir, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import esbuild from 'esbuild';
 
-const VAULT = process.argv[2] ?? '/path/to/Your Vault';
+// No vault path → the built-in demo notes are used, so `npm run preview`
+// works in a fresh clone.
+const VAULT = process.argv[2] ?? process.env.OBSIDIAN_VAULT ?? '';
+
 const SKIP_DIRS = new Set(['.obsidian', '.trash', '.git', 'node_modules', '.stfolder']);
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 const MAX_DEPTH = 8;
@@ -72,6 +77,28 @@ function unquote(value) {
 const notes = [];
 const images = {};
 
+/** A tiny SVG portrait so the demo has thumbnails without shipping images. */
+function avatarDataUri(label) {
+	const glyph = [...label.trim()][0] ?? '·';
+	const hue = [...label].reduce((total, ch) => total + (ch.codePointAt(0) ?? 0), 0) % 360;
+	const svg =
+		`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72">` +
+		`<rect width="72" height="72" rx="12" fill="hsl(${hue} 52% 46%)"/>` +
+		`<text x="36" y="48" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="34" ` +
+		`fill="#fff" text-anchor="middle">${glyph}</text></svg>`;
+	return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function loadBuiltInDemo() {
+	const file = path.join(import.meta.dirname, 'demo-notes.json');
+	for (const note of JSON.parse(readFileSync(file, 'utf8'))) {
+		const link = `${note.path}.png`;
+		images[link] = avatarDataUri(note.frontmatter.creatorname ?? note.path);
+		note.frontmatter.image = `[[${link}]]`;
+		notes.push(note);
+	}
+}
+
 async function walk(dir, depth) {
 	if (depth > MAX_DEPTH) return;
 	let entries;
@@ -104,7 +131,11 @@ async function walk(dir, depth) {
 	}
 }
 
-await walk(VAULT, 0);
+if (VAULT) {
+	await walk(VAULT, 0);
+} else {
+	loadBuiltInDemo();
+}
 notes.sort((a, b) => a.path.localeCompare(b.path, 'zh-Hans-CN'));
 
 await writeFile(
@@ -122,4 +153,7 @@ await esbuild.build({
 	logLevel: 'info',
 });
 
-console.log(`preview ready: ${notes.length} notes, ${Object.keys(images).length} images`);
+console.log(
+	`preview ready: ${notes.length} notes, ${Object.keys(images).length} images ` +
+		`(${VAULT ? `vault: ${VAULT}` : 'built-in demo data'})`,
+);

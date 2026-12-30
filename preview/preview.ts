@@ -72,11 +72,12 @@ function value(payload: unknown) {
 }
 
 function entry(note: { path: string; frontmatter: Record<string, unknown> }): EntryLike {
-	const basename = note.path.replace(/\.md$/, '');
+	const name = note.path.split('/').pop() ?? note.path;
+	const basename = name.replace(/\.md$/, '');
 	return {
-		file: { path: note.path, basename, name: note.path, extension: 'md' },
+		file: { path: note.path, basename, name, extension: 'md' },
 		getValue: (propertyId) => {
-			if (propertyId === 'file.name') return value(note.path);
+			if (propertyId === 'file.name') return value(name);
 			if (propertyId === 'file.basename') return value(basename);
 			if (propertyId === 'file.path') return value(note.path);
 			// Mirrors the `creatorage` formula in the vault's own Base file.
@@ -131,7 +132,9 @@ function resolveImage(linkText: string): string | null {
 
 function resolveImageUrl(path: string): string | null {
 	const absolute = images[path];
-	return absolute ? `file://${encodeURI(absolute)}` : null;
+	if (!absolute) return null;
+	// The built-in demo ships SVG `data:` URIs; vault images are local files.
+	return absolute.startsWith('data:') ? absolute : `file://${encodeURI(absolute)}`;
 }
 
 function draw(

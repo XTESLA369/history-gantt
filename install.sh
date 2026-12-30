@@ -22,7 +22,7 @@ fi
 
 echo "→ 构建…"
 cd "$SRC_DIR"
-[ -d node_modules ] || npm install --cache "$SRC_DIR/../.npm-cache" --prefer-offline
+[ -d node_modules ] || npm install
 npm run build
 
 TARGET="$VAULT/.obsidian/plugins/$PLUGIN_ID"

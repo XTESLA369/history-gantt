@@ -12,16 +12,40 @@
 | 配色 | mermaid 的 `active / done / crit` 三个 class，实际全是一个颜色 | 按属性值（如 `creationtype`）分配调色板颜色，带图例，可逐个覆盖 |
 | 点击 | 依赖 mermaid 的链接补丁 | 条 / 头像 / 竖线 / 标签都可点击跳转，支持 Ctrl/⌘ 新标签页、悬停预览 |
 
+## 效果
+
+默认样式：头像在条形最左端，事件竖排在下方分层错开，颜色按属性取值分配。
+
+![默认样式](preview/shotA.png)
+
+悬停聚焦：鼠标停在某个条目上，其余全部灰显，同一篇笔记的条形、头像和事件竖线一起高亮。
+
+![悬停聚焦](preview/shotI.png)
+
+每行一个颜色 + 左侧列显示 frontmatter 属性（这里是 `formula.creatorage` 享年）。
+
+![每行一个颜色](preview/shotJ.png)
+
+更多排版（`#A`–`#L`）见下面的「预览页」一节。
+
 ## 安装
 
+**手动安装（最稳）**：下载 release 里的 `main.js`、`manifest.json`、`styles.css`，
+放进 `<你的库>/.obsidian/plugins/history-gantt/`，然后在 设置 → 第三方插件 里启用。
+
+**或者用脚本**（会自己 `npm run build` 再复制）：
+
 ```bash
+git clone https://github.com/XTESLA369/history-gantt.git
 cd history-gantt
 bash install.sh "/path/to/Your Vault"
 ```
 
-脚本会 `npm run build` 并把 `main.js` / `manifest.json` / `styles.css` 复制到
-`<vault>/.obsidian/plugins/history-gantt/`，同时把插件加入已启用列表。
+脚本会把三个文件复制到 `<你的库>/.obsidian/plugins/history-gantt/`，
+并把这个插件加进 `community-plugins.json` 的启用列表。
 之后在 Obsidian 里执行命令面板 → *Reload app without saving*（或重启）即可。
+
+需要 Obsidian **1.10.0+**（自定义 Bases 视图 API）。
 
 ## 使用
 
@@ -125,10 +149,15 @@ views:
 - **兜底属性**：开始 / 结束 / 事件竖线 / 条上文字 / 事件标签 / 配色 / 缩略图 / 悬停提示。
   默认值就是 `creatorborn`、`creatordeath`、`publishdate`、`creatorname`、`creationtype`、`image` 这一套。
 - **调色板**：逗号或换行分隔的颜色，默认 12 色，按属性值排序后依次分配（同一取值颜色固定）。
-- **颜色覆盖**：每行 `key=#rrggbb`，例如 `公式定义=#4f8df5`，优先级高于调色板。
-  默认已经写入了库里 Base 文件 `another view's group colors` 的那四个颜色
-  （`实验发现` 红、`公式定义` 绿、`原创发明` 蓝、`实用方法` 黄），
-  所以甘特图和表格视图的配色是一致的。
+- **颜色覆盖**：每行 `key=#rrggbb`，例如：
+
+  ```
+  实验发现=#EB0000
+  公式定义=#5EF109
+  ```
+
+  优先级高于调色板。想把甘特图的配色和别的视图（比如你自己的表格插件分组配色）对齐，
+  就照抄那边的颜色到这里。
 
 > 说明：颜色按「出现过的取值排序后取模」分配，筛选变化导致取值集合变化时颜色可能位移；
 > 想彻底固定就写「颜色覆盖」。
