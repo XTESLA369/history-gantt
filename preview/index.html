@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<title>History Gantt · preview</title>
+		<link rel="stylesheet" href="../styles.css" />
+		<style>
+			/* Minimal stand-ins for the Obsidian theme variables the chart reads. */
+			:root {
+				--background-primary: #1e1f22;
+				--background-modifier-border: #3a3d43;
+				--background-modifier-hover: rgba(255, 255, 255, 0.06);
+				--text-normal: #e6e8ec;
+				--text-muted: #9aa0aa;
+				--font-ui-small: 12px;
+				--font-ui-medium: 14px;
+			}
+			body {
+				margin: 0;
+				padding: 18px 22px 40px;
+				background: #17181a;
+				color: var(--text-normal);
+				font-family: -apple-system, 'PingFang SC', 'Segoe UI', sans-serif;
+			}
+			h2 {
+				font-size: 13px;
+				font-weight: 600;
+				color: var(--text-muted);
+				margin: 26px 0 6px;
+			}
+			.preview-case {
+				margin-bottom: 18px;
+			}
+			.preview-mount {
+				width: 1100px;
+				max-width: 100%;
+				background: var(--background-primary);
+				border-radius: 8px;
+				padding: 6px 0;
+			}
+		</style>
+	</head>
+	<body>
+		<script src="./preview.js"></script>
+	</body>
+</html>

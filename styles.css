@@ -1,0 +1,318 @@
+/* History Gantt — Bases view styling.
+   Uses Obsidian theme variables so it looks right in dark and light themes. */
+
+.history-gantt {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 10px 14px;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small, 12px);
+}
+
+.history-gantt__title {
+	font-weight: 600;
+	font-size: var(--font-ui-medium, 14px);
+	padding-bottom: 2px;
+}
+
+.history-gantt__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	align-items: center;
+	padding-bottom: 2px;
+}
+
+.hg-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.hg-legend-swatch {
+	width: 11px;
+	height: 11px;
+	border-radius: 3px;
+	flex: none;
+}
+
+.history-gantt__scroll {
+	width: 100%;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	padding-bottom: 4px;
+}
+
+.history-gantt__canvas {
+	position: relative;
+	min-width: 100%;
+}
+
+.history-gantt__gutter {
+	position: absolute;
+	left: 0;
+	top: 0;
+	height: 100%;
+}
+
+.hg-gutter-cell {
+	position: absolute;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-right: 8px;
+	box-sizing: border-box;
+}
+
+.hg-thumb {
+	width: 22px;
+	height: 22px;
+	flex: none;
+	border-radius: 5px;
+	object-fit: cover;
+	background: var(--background-modifier-border);
+	box-shadow: 0 0 0 1px var(--background-modifier-border);
+}
+
+.hg-thumb--empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: #fff;
+	text-transform: uppercase;
+}
+
+.hg-rowlabel {
+	flex: 1 1 auto;
+	min-width: 0;
+	text-align: right;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 12px;
+}
+
+.history-gantt__plot {
+	position: absolute;
+	top: 0;
+}
+
+.hg-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.hg-layer > * {
+	pointer-events: auto;
+}
+
+/* --- rows ---------------------------------------------------------------- */
+
+.hg-rowband {
+	position: absolute;
+	left: 0;
+	width: 100%;
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-sizing: border-box;
+	transition: background-color 120ms ease;
+}
+
+.hg-rowband:hover {
+	background: var(--background-modifier-hover);
+}
+
+.hg-group-label {
+	position: absolute;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+	opacity: 0.85;
+	padding-left: 2px;
+}
+
+/* --- grid + markers ------------------------------------------------------- */
+
+.hg-gridline {
+	position: absolute;
+	top: 0;
+	height: 100%;
+	width: 1px;
+	background: var(--background-modifier-border);
+	opacity: 0.5;
+}
+
+.hg-gridline.is-major {
+	opacity: 0.9;
+}
+
+.hg-markerline {
+	position: absolute;
+	top: 0;
+	height: 100%;
+	width: 0;
+	border-left: 1px dashed currentColor;
+	opacity: 0.75;
+}
+
+.hg-markerline:hover {
+	opacity: 1;
+}
+
+.hg-marker-dot {
+	position: absolute;
+	width: 8px;
+	height: 8px;
+	margin-left: -4px;
+	margin-top: -4px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1.5px var(--background-primary);
+}
+
+/* --- bars ----------------------------------------------------------------- */
+
+.hg-bar {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	border-radius: 5px;
+	box-sizing: border-box;
+	overflow: hidden;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+	transition: filter 120ms ease, box-shadow 120ms ease;
+}
+
+.hg-bar:hover {
+	filter: brightness(1.08);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+}
+
+.hg-bar__label {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 0 8px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1;
+}
+
+.hg-bar__label--outside {
+	position: absolute;
+	padding: 0;
+	overflow: visible;
+	transform: translateY(-50%);
+	color: var(--text-normal);
+	text-overflow: clip;
+}
+
+.hg-point {
+	position: absolute;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
+	margin-top: -5px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1.5px var(--background-primary);
+}
+
+/* --- axis + marker labels -------------------------------------------------- */
+
+.hg-axis {
+	position: absolute;
+	left: 0;
+	width: 100%;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.hg-tick {
+	position: absolute;
+	top: 0;
+	height: 100%;
+}
+
+.hg-tick::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1px;
+	height: 5px;
+	background: var(--background-modifier-border);
+}
+
+.hg-tick__label {
+	position: absolute;
+	top: 7px;
+	left: 0;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.hg-tick.is-major .hg-tick__label {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.hg-marker-label {
+	position: absolute;
+	white-space: nowrap;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.25;
+	opacity: 0.95;
+}
+
+.hg-marker-label:hover {
+	opacity: 1;
+	text-decoration: underline;
+}
+
+.hg-marker-label.is-vertical {
+	writing-mode: vertical-rl;
+	text-orientation: mixed;
+	line-height: 1.1;
+}
+
+/* --- misc ----------------------------------------------------------------- */
+
+.is-clickable {
+	cursor: pointer;
+}
+
+.history-gantt__hints {
+	padding-top: 2px;
+}
+
+.history-gantt__hint,
+.history-gantt__warning {
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.history-gantt__empty {
+	padding: 28px 12px;
+	text-align: center;
+	color: var(--text-muted);
+	line-height: 1.7;
+}

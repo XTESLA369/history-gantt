@@ -1,0 +1,327 @@
+/**
+ * End-to-end render smoke test: builds the real DOM tree through a fake element
+ * implementation and checks the things the user actually complained about
+ * (labels, colours, portrait thumbnails, stacked event labels).
+ */
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { extractGanttData, type EntryLike, type GanttConfig } from '../src/extract.ts';
+import { renderHistoryGantt, type RenderSettings } from '../src/render.ts';
+
+// --- fake DOM -----------------------------------------------------------------
+
+class FakeEl {
+	readonly tag: string;
+	readonly children: FakeEl[] = [];
+	readonly classes = new Set<string>();
+	readonly attrs: Record<string, string> = {};
+	readonly listeners: Record<string, Array<(event: unknown) => void>> = {};
+	readonly style: Record<string, string> = {};
+	textContent = '';
+	/** Set directly (`img.src = …`) by the renderer. */
+	src = '';
+
+	constructor(tag: string) {
+		this.tag = tag;
+	}
+
+	get classList() {
+		return {
+			add: (...cls: string[]) => cls.forEach((cls) => this.classes.add(cls)),
+			remove: (...cls: string[]) => cls.forEach((cls) => this.classes.delete(cls)),
+			contains: (cls: string) => this.classes.has(cls),
+			toggle: (cls: string, force?: boolean) => {
+				const on = force === undefined ? !this.classes.has(cls) : force;
+				if (on) this.classes.add(cls);
+				else this.classes.delete(cls);
+				return on;
+			},
+		};
+	}
+
+	addClass(...cls: string[]): void {
+		cls.forEach((name) => this.classes.add(name));
+	}
+
+	setText(text: string): this {
+		this.textContent = text;
+		return this;
+	}
+
+	setAttribute(key: string, value: string): void {
+		this.attrs[key] = String(value);
+	}
+
+	addEventListener(type: string, callback: (event: unknown) => void): void {
+		(this.listeners[type] ??= []).push(callback);
+	}
+
+	empty(): void {
+		this.children.length = 0;
+		this.textContent = '';
+	}
+
+	createEl(
+		tag: string,
+		opts?: string | { cls?: string; text?: string; attr?: Record<string, string> },
+	): FakeEl {
+		const child = new FakeEl(tag);
+		if (typeof opts === 'string') child.classes.add(opts);
+		else if (opts) {
+			if (opts.cls) opts.cls.split(/\s+/).filter(Boolean).forEach((cls) => child.classes.add(cls));
+			if (typeof opts.text === 'string') child.textContent = opts.text;
+		}
+		this.children.push(child);
+		return child;
+	}
+
+	createDiv(opts?: { cls?: string; text?: string }): FakeEl {
+		return this.createEl('div', opts);
+	}
+
+	createSpan(opts?: { cls?: string; text?: string }): FakeEl {
+		return this.createEl('span', opts);
+	}
+
+	/** Test helper: every descendant carrying `cls`. */
+	findAll(cls: string): FakeEl[] {
+		const found: FakeEl[] = [];
+		const walk = (node: FakeEl): void => {
+			for (const child of node.children) {
+				if (child.classes.has(cls)) found.push(child);
+				walk(child);
+			}
+		};
+		walk(this);
+		return found;
+	}
+
+	find(cls: string): FakeEl | undefined {
+		return this.findAll(cls)[0];
+	}
+}
+
+// --- fixtures -----------------------------------------------------------------
+
+function value(payload: unknown) {
+	return {
+		data: payload,
+		toString: () => {
+			if (payload === null || payload === undefined) return 'null';
+			if (payload instanceof Date) {
+				const month = String(payload.getMonth() + 1).padStart(2, '0');
+				const day = String(payload.getDate()).padStart(2, '0');
+				return `${payload.getFullYear()}-${month}-${day}`;
+			}
+			return String(payload);
+		},
+	};
+}
+
+function entry(path: string, frontmatter: Record<string, unknown>): EntryLike {
+	const basename = path.split('/').pop()!.replace(/\.md$/, '');
+	return {
+		file: { path, basename, name: `${basename}.md`, extension: 'md' },
+		getValue: (propertyId) => {
+			if (propertyId === 'file.basename') return value(basename);
+			if (!propertyId.startsWith('note.')) return null;
+			const key = propertyId.slice('note.'.length);
+			return key in frontmatter ? value(frontmatter[key]) : null;
+		},
+	};
+}
+
+const CONFIG: GanttConfig = {
+	startProperty: 'note.creatorborn',
+	endProperty: 'note.creatordeath',
+	markerProperty: 'note.publishdate',
+	labelProperty: 'note.creatorname',
+	labelTemplate: '',
+	markerLabelProperty: 'file.basename',
+	markerLabelTemplate: '',
+	colorProperty: 'note.creationtype',
+	colorMode: 'property',
+	imageProperty: 'note.image',
+	tooltipProperty: 'note.introduction',
+	sort: 'start',
+};
+
+const SETTINGS: RenderSettings = {
+	title: '电学人物时间线',
+	showLegend: true,
+	showMarkerLines: true,
+	markerLanes: 3,
+	markerRotation: 90,
+	labelPosition: 'inside',
+	thumbSize: 24,
+	rowHeight: 28,
+	fontSize: 12,
+};
+
+const NOTES: EntryLike[] = [
+	entry('电学人物/富兰克林风筝.md', {
+		image: '[[franklin.png]]',
+		publishdate: '1752',
+		creationtype: ['实验发现'],
+		creatorborn: new Date(1706, 0, 17),
+		creatordeath: new Date(1790, 3, 17),
+		creatorname: '富兰克林',
+	}),
+	entry('电学人物/库仑定律.md', {
+		image: '[[coulomb.png]]',
+		publishdate: '1785',
+		creationtype: ['公式定义'],
+		creatorborn: new Date(1736, 5, 14),
+		creatordeath: new Date(1806, 7, 23),
+		creatorname: '库仑',
+	}),
+	entry('电学人物/高斯.md', {
+		publishdate: '1801',
+		creatorborn: new Date(1800, 0, 1),
+		creatordeath: new Date(1840, 0, 1),
+		creatorname: '高斯',
+	}),
+];
+
+function render(entries: EntryLike[], settings: Partial<RenderSettings> = {}): FakeEl {
+	const container = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	renderHistoryGantt(container as unknown as HTMLElement, {
+		data,
+		settings: { ...SETTINGS, ...settings },
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: () => undefined,
+		onHoverFile: () => undefined,
+	});
+	return container;
+}
+
+// --- tests --------------------------------------------------------------------
+
+test('the chart draws one bar per note, labelled from frontmatter', () => {
+	const root = render(NOTES);
+	const bars = root.findAll('hg-bar');
+	assert.equal(bars.length, 3);
+
+	const labels = root.findAll('hg-bar__label').map((el) => el.textContent);
+	assert.deepEqual(labels, ['富兰克林', '库仑', '高斯']);
+	assert.ok(
+		labels.every((label) => !label.includes('.md')),
+		'the file name must not leak into the bar label',
+	);
+
+	// Each bar sits at a different x and gets its own colour.
+	const lefts = bars.map((bar) => Number.parseFloat(bar.style.left ?? '0'));
+	assert.ok(lefts.every((value) => Number.isFinite(value)));
+	assert.equal(new Set(bars.map((bar) => bar.style.background)).size >= 2, true);
+});
+
+test('portrait thumbnails are rendered from the image property', () => {
+	const root = render(NOTES);
+	const thumbs = root.findAll('hg-thumb').filter((el) => el.tag === 'img');
+	assert.equal(thumbs.length, 2, 'only the notes that have a portrait get an <img>');
+	assert.deepEqual(
+		thumbs.map((img) => img.src),
+		['app://local/pics/franklin.png', 'app://local/pics/coulomb.png'],
+	);
+	assert.deepEqual(
+		thumbs.map((img) => img.style.width),
+		['24px', '24px'],
+	);
+
+	const placeholders = root.findAll('hg-thumb--empty');
+	assert.equal(placeholders.length, 1, 'the note without a portrait falls back to a dot');
+	assert.equal(placeholders[0]!.textContent, '高', 'the fallback shows the first glyph of the label');
+});
+
+test('event markers get vertical lines, dots and stacked labels', () => {
+	const root = render(NOTES);
+	assert.equal(root.findAll('hg-markerline').length, 3);
+	assert.equal(root.findAll('hg-marker-dot').length, 3);
+
+	const labels = root.findAll('hg-marker-label');
+	assert.equal(labels.length, 3);
+	assert.deepEqual(
+		labels.map((label) => label.textContent).sort(),
+		['库仑定律', '富兰克林风筝', '高斯'].sort(),
+	);
+	assert.ok(labels.every((label) => label.classes.has('is-vertical')), 'vertical writing mode is applied');
+});
+
+test('dense events drop labels instead of drawing them on top of each other', () => {
+	const dense = Array.from({ length: 8 }, (_, index) =>
+		entry(`dense/事件${index}.md`, {
+			// Eight events inside two years — the worst case the old chart rendered
+			// as one unreadable smear.
+			publishdate: index < 4 ? '1800' : '1801',
+			creatorborn: new Date(1800, 0, 1),
+			creatordeath: new Date(1810, 0, 1),
+			creatorname: '人物',
+		}),
+	);
+	const root = render(dense, { markerLanes: 1 });
+	const labels = root.findAll('hg-marker-label');
+	const hints = root.findAll('history-gantt__hint').map((el) => el.textContent);
+
+	assert.ok(labels.length < 8, 'not every label fits on a single lane');
+	assert.equal(root.findAll('hg-marker-dot').length, 8, 'every event still gets its dot');
+	assert.ok(hints.some((hint) => hint.includes('折叠')), 'the folded events are reported');
+});
+
+test('the legend, grid and axis are drawn', () => {
+	const root = render(NOTES);
+	assert.equal(root.find('history-gantt__title')?.textContent, '电学人物时间线');
+	assert.equal(root.findAll('hg-legend-item').length, 2);
+	assert.ok(root.findAll('hg-gridline').length > 3);
+	const ticks = root.findAll('hg-tick__label').map((tick) => tick.textContent);
+	assert.ok(ticks.length >= 3);
+	assert.ok(ticks.every((tick) => /^\d{4}$/.test(tick)));
+});
+
+test('left label column and thumbnails do not break the layout', () => {
+	const root = render(NOTES, { labelPosition: 'left', thumbSize: 0 });
+	assert.equal(root.findAll('hg-bar__label').length, 0, 'labels move out of the bars');
+	assert.equal(root.findAll('hg-rowlabel').length, 3);
+	assert.equal(root.find('history-gantt__gutter') !== undefined, true);
+});
+
+test('an empty base explains itself instead of rendering nothing', () => {
+	const root = render([]);
+	assert.ok(root.find('history-gantt__empty'));
+	assert.ok(root.findAll('history-gantt__warning').length >= 1);
+});
+
+test('clicking a bar opens the note and hovering previews it', () => {
+	const opened: Array<{ path: string; newTab: boolean }> = [];
+	const hovered: string[] = [];
+	const container = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries: NOTES }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	renderHistoryGantt(container as unknown as HTMLElement, {
+		data,
+		settings: SETTINGS,
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: (path, newTab) => opened.push({ path, newTab }),
+		onHoverFile: (_event, target) => hovered.push((target as unknown as FakeEl).attrs['data-href'] ?? ''),
+	});
+
+	const bar = container.findAll('hg-bar')[1]!;
+	for (const listener of bar.listeners.click ?? []) {
+		listener({ preventDefault: () => undefined, stopPropagation: () => undefined, ctrlKey: false, metaKey: false });
+	}
+	assert.deepEqual(opened, [{ path: '电学人物/库仑定律.md', newTab: false }]);
+
+	for (const listener of bar.listeners.mouseover ?? []) listener({});
+	assert.deepEqual(hovered, ['电学人物/库仑定律.md']);
+});

@@ -1,0 +1,9 @@
+node_modules/
+main.js
+data.json
+.DS_Store
+*.log
+.npm-cache/
+.edge-profile/
+preview/preview.js
+preview/demo-data.json
