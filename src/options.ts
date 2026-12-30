@@ -252,6 +252,15 @@ export function buildViewOptions(defaults: FieldDefaults): BasesAllOptions[] {
 					default: '',
 				},
 				{
+					type: 'slider',
+					key: 'zoom',
+					displayName: '横向缩放（1 = 适应宽度）',
+					default: 1,
+					min: 0.5,
+					max: 8,
+					step: 0.25,
+				},
+				{
 					type: 'dropdown',
 					key: 'sortOrder',
 					displayName: '行排序',
@@ -368,6 +377,7 @@ export function readViewConfig(
 			markerLanes: readNumber(config, 'markerLanes', 3, 0, 8),
 			markerRotation: Number.isFinite(rotationValue) ? rotationValue : 90,
 			focusOnHover: readBoolean(config, 'focusOnHover', true),
+			zoom: readNumber(config, 'zoom', 1, 0.5, 8),
 			labelPosition: readEnum(config, 'labelPosition', LABEL_POSITIONS, 'inside'),
 			thumbPlacement: readEnum(config, 'thumbPlacement', THUMB_PLACEMENTS, 'bar'),
 			thumbSize: readNumber(config, 'thumbSize', 24, 0, 48),

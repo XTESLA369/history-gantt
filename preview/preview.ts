@@ -117,6 +117,7 @@ const BASE_SETTINGS: RenderSettings = {
 	markerLanes: 3,
 	markerRotation: 90,
 	focusOnHover: true,
+	zoom: 1,
 	labelPosition: 'inside',
 	thumbPlacement: 'bar',
 	thumbSize: 24,
@@ -149,19 +150,27 @@ function draw(
 	host.appendChild(mount);
 	document.body.appendChild(host);
 
-	renderHistoryGantt(mount, {
-		data: extractGanttData({
-			config: { ...CONFIG, ...configOverrides },
-			groups: [{ label: null, entries: notes.map(entry) }],
-			overrides: parseOverrides(DEFAULT_SETTINGS.colorOverrides),
-			resolveImage,
-		}),
-		settings: { ...BASE_SETTINGS, ...overrides },
-		availablePx: mount.clientWidth || 1100,
-		resolveImageUrl,
-		onOpenFile: () => undefined,
-		onHoverFile: () => undefined,
-	});
+	const availablePx = mount.clientWidth || 1100;
+
+	// Repainting into the same mount keeps the zoom buttons working here too.
+	const paint = (zoom: number): void => {
+		renderHistoryGantt(mount, {
+			data: extractGanttData({
+				config: { ...CONFIG, ...configOverrides },
+				groups: [{ label: null, entries: notes.map(entry) }],
+				overrides: parseOverrides(DEFAULT_SETTINGS.colorOverrides),
+				resolveImage,
+			}),
+			settings: { ...BASE_SETTINGS, ...overrides, zoom },
+			availablePx,
+			resolveImageUrl,
+			onOpenFile: () => undefined,
+			onHoverFile: () => undefined,
+			onZoomChange: (next) => paint(next),
+		});
+	};
+
+	paint(overrides.zoom ?? BASE_SETTINGS.zoom);
 	return mount;
 }
 
@@ -182,7 +191,7 @@ const CASES: Array<[string, string, Partial<RenderSettings>, Partial<GanttConfig
 		{ title: '左侧列显示生卒年', thumbPlacement: 'none' },
 		{ leftColumnTemplate: '{creatorborn} → {creatordeath}' },
 	],
-	['E', 'E · 水平事件标签（3 层，放不下的折叠）', { title: '水平标签', markerRotation: 0, markerLanes: 3 }],
+	['E', 'E · 水平事件标签（层数 3，放不下的折叠）', { title: '水平标签', markerRotation: 0, markerLanes: 3 }],
 	['F', 'F · 斜向上 45° 事件标签', { title: '斜向标签', markerRotation: -45, markerLanes: 2 }],
 	[
 		'G',
@@ -195,6 +204,16 @@ const CASES: Array<[string, string, Partial<RenderSettings>, Partial<GanttConfig
 		'J · 每行一个颜色 + 左侧列显示 formula.creatorage（享年）',
 		{ title: '每行一个颜色' },
 		{ colorMode: 'row', leftColumnProperty: 'formula.creatorage' },
+	],
+	[
+		'K',
+		'K · 横向缩放 300%（时间轴横向舒展，标签只需更少的层，可横向滚动）',
+		{ title: '横向缩放 300%', zoom: 3 },
+	],
+	[
+		'L',
+		'L · 缩放 300% + 水平标签（密集时间线摊开后的样子）',
+		{ title: '缩放 300% + 水平标签', zoom: 3, markerRotation: 0, markerLanes: 2 },
 	],
 ];
 

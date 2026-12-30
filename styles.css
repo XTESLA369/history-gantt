@@ -10,10 +10,56 @@
 	font-size: var(--font-ui-small, 12px);
 }
 
+.history-gantt__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
 .history-gantt__title {
 	font-weight: 600;
 	font-size: var(--font-ui-medium, 14px);
 	padding-bottom: 2px;
+	flex: 1 1 auto;
+}
+
+.history-gantt__zoom {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.hg-zoom__btn {
+	font: inherit;
+	font-size: 11px;
+	line-height: 1;
+	height: auto;
+	padding: 3px 7px;
+	border-radius: 5px;
+	border: 1px solid var(--background-modifier-border);
+	background: transparent;
+	color: var(--text-muted);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.hg-zoom__btn:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+.hg-zoom__btn--fit {
+	padding: 3px 9px;
+}
+
+.hg-zoom__value {
+	font-size: 11px;
+	min-width: 40px;
+	text-align: center;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
 }
 
 .history-gantt__legend {
@@ -298,7 +344,8 @@
 	white-space: nowrap;
 	font-size: 11px;
 	font-weight: 500;
-	line-height: 1.25;
+	line-height: 1.15;
+	letter-spacing: normal;
 	opacity: 0.95;
 }
 
@@ -310,7 +357,8 @@
 .hg-marker-label.is-vertical {
 	writing-mode: vertical-rl;
 	text-orientation: mixed;
-	line-height: 1.1;
+	line-height: 1.15;
+	letter-spacing: 0;
 }
 
 /* --- hover focus mode ------------------------------------------------------ */

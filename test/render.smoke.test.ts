@@ -199,6 +199,7 @@ const SETTINGS: RenderSettings = {
 	markerLanes: 3,
 	markerRotation: 90,
 	focusOnHover: true,
+	zoom: 1,
 	labelPosition: 'inside',
 	thumbPlacement: 'gutter',
 	thumbSize: 24,
@@ -444,6 +445,55 @@ test('focus mode leaves the rest of the chart alone when switched off', () => {
 	const chart = container.findAll('history-gantt')[0]!;
 	assert.equal((chart.listeners.mouseover ?? []).length, 0, 'no focus listener is attached');
 	assert.equal((chart.listeners.mouseleave ?? []).length, 0);
+});
+
+test('the zoom buttons report a new horizontal zoom', () => {
+	const zoomed: number[] = [];
+	const container = new FakeEl('div');
+	const data = extractGanttData({
+		config: CONFIG,
+		groups: [{ label: null, entries: NOTES }],
+		resolveImage: (linkText) => `pics/${linkText}`,
+	});
+	renderHistoryGantt(container as unknown as HTMLElement, {
+		data,
+		settings: { ...SETTINGS, zoom: 2 },
+		availablePx: 900,
+		resolveImageUrl: (path) => `app://local/${path}`,
+		onOpenFile: () => undefined,
+		onHoverFile: () => undefined,
+		onZoomChange: (zoom) => zoomed.push(zoom),
+	});
+
+	assert.equal(container.findAll('hg-zoom__value')[0]!.textContent, '200%');
+
+	const click = (label: string): void => {
+		const button = container.findAll('hg-zoom__btn').find((el) => el.textContent === label);
+		assert.ok(button, `missing button ${label}`);
+		for (const listener of button!.listeners.click ?? []) {
+			listener({ preventDefault: () => undefined, stopPropagation: () => undefined });
+		}
+	};
+
+	click('＋');
+	click('−');
+	click('适应宽度');
+	assert.deepEqual(zoomed, [2.5, 1.6, 1]);
+});
+
+test('zoom widens the canvas so the timeline scrolls instead of cramping', () => {
+	const widthAt = (zoom: number): number => {
+		const container = render(NOTES, { zoom });
+		const canvas = container.findAll('history-gantt__canvas')[0]!;
+		return Number.parseFloat(canvas.style.width ?? '0');
+	};
+	const fit = widthAt(1);
+	assert.ok(widthAt(3) > fit * 2.5, 'three times the zoom needs a much wider canvas');
+});
+
+test('no zoom controls when the view is rendered read-only', () => {
+	const container = render(NOTES);
+	assert.equal(container.findAll('hg-zoom__btn').length, 0);
 });
 
 test('clicking a bar opens the note and hovering previews it', () => {

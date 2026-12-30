@@ -78,7 +78,14 @@ export class HistoryGanttView extends BasesView {
 				void this.app.workspace.openLinkText(path, '', newTab);
 			},
 			onHoverFile: (event, target, path) => this.triggerHover(event, target, path),
+			onZoomChange: (zoom) => this.setZoom(zoom),
 		});
+	}
+
+	/** Zoom buttons write straight into the Base's view config, so it sticks. */
+	private setZoom(zoom: number): void {
+		this.config.set('zoom', zoom);
+		this.scheduleRender();
 	}
 
 	private resolveImagePath(linkText: string, sourcePath: string): string | null {

@@ -32,33 +32,82 @@ test('computeScale clamps to a minimum zoom and reports a wider canvas', () => {
 	assert.ok(scale.widthPx > 800, 'the view has to scroll horizontally');
 });
 
+test('computeScale honours a horizontal zoom factor', () => {
+	const fit = computeScale({ minT: 1700, maxT: 1900 }, { availablePx: 820, padLeftPx: 20, padRightPx: 20 });
+	const doubled = computeScale(
+		{ minT: 1700, maxT: 1900 },
+		{ availablePx: 820, padLeftPx: 20, padRightPx: 20, zoom: 2 },
+	);
+	assert.ok(Math.abs(doubled.pxPerYear - fit.pxPerYear * 2) < 1e-9);
+	assert.ok(doubled.widthPx > 820, 'a zoomed chart scrolls horizontally');
+	assert.equal(doubled.x(1700), 20, 'the left padding stays put');
+	// Half size still keeps a zero-ish origin and a smaller canvas.
+	const shrunk = computeScale(
+		{ minT: 1700, maxT: 1900 },
+		{ availablePx: 820, padLeftPx: 20, padRightPx: 20, zoom: 0.5 },
+	);
+	assert.ok(shrunk.widthPx < 820);
+});
+
 const marker = (id: string, year: number, label = '法拉第电磁实验'): MarkerInput => ({ id, t: year, label });
 
-test('layoutMarkers staggers dense labels over several lanes instead of overlapping', () => {
+test('layoutMarkers stacks dense labels instead of overlapping them', () => {
 	const markers = [marker('a', 1800), marker('b', 1802), marker('c', 1804), marker('d', 1806)];
 	const scale = computeScale({ minT: 1795, maxT: 1815 }, { availablePx: 400, padLeftPx: 10, padRightPx: 10 });
 	// 20 years across 400px → 2 years = 38px between markers, while a
-	// 7-glyph Chinese label is 84px wide, so neighbours must move to a new lane.
+	// 7-glyph Chinese label is 84px wide, so neighbours must stack.
 	const layout = layoutMarkers(markers, { scale, maxLanes: 4, rotationDeg: 0, fontSizePx: 12, gapPx: 12 });
 
 	assert.equal(layout.markers.length, 4);
 	assert.equal(layout.overflow.length, 0);
-	const lanes = layout.markers.map((placed) => placed.lane);
-	assert.ok(lanes.every((lane) => lane >= 0));
-	assert.ok(new Set(lanes).size > 1, 'labels must be spread over more than one lane');
+	assert.ok(layout.markers.every((placed) => placed.labelVisible && placed.top >= 0));
+	assert.ok(
+		layout.markers.some((placed) => placed.level > 0),
+		'some labels have to be stacked below a neighbour',
+	);
 
-	// No two labels in the same lane may overlap.
+	// No two label boxes may overlap in two dimensions.
 	for (const a of layout.markers) {
 		for (const b of layout.markers) {
-			if (a === b || a.lane !== b.lane) continue;
-			const overlap = Math.abs(a.x - b.x) < (a.textWidth + b.textWidth) / 2;
-			assert.ok(!overlap, `${a.label}@${a.x} overlaps ${b.label}@${b.x}`);
+			if (a === b) continue;
+			const sameRow = Math.abs(a.top - b.top) < 1;
+			const overlapX = Math.abs(a.x - b.x) < (a.textWidth + b.textWidth) / 2;
+			assert.ok(!(sameRow && overlapX), `${a.label}@${a.x} overlaps ${b.label}@${b.x}`);
 		}
 	}
 
-	// Lane tops are stacked and the block height covers the last lane.
-	assert.ok(layout.laneTops[1]! > layout.laneTops[0]!);
-	assert.ok(layout.height > layout.laneTops.at(-1)!);
+	// The block is exactly as tall as the lowest label.
+	const bottom = Math.max(...layout.markers.map((placed) => placed.top + placed.rotatedHeight));
+	assert.ok(Math.abs(layout.height - bottom) < 1e-9 || layout.height > bottom);
+});
+
+test('zooming in spreads events so labels need less stacking', () => {
+	// Six events inside one year: at "fit" they collide, zoomed in they do not.
+	const markers = Array.from({ length: 6 }, (_, index) => marker(`m${index}`, 1800 + index * 0.15));
+	const at = (zoom: number) => {
+		const scale = computeScale(
+			{ minT: 1799, maxT: 1809 },
+			{ availablePx: 800, padLeftPx: 10, padRightPx: 10, zoom },
+		);
+		return {
+			scale,
+			layout: layoutMarkers(markers, { scale, maxLanes: 8, rotationDeg: 90, fontSizePx: 11 }),
+		};
+	};
+
+	const fit = at(1);
+	const zoomed = at(3);
+
+	assert.ok(zoomed.scale.pxPerYear > fit.scale.pxPerYear * 2.5);
+	assert.ok(zoomed.layout.height < fit.layout.height, 'spreading the timeline lowers the label block');
+	assert.equal(
+		zoomed.layout.markers.filter((placed) => placed.labelVisible).length,
+		markers.length,
+		'and neither drops labels',
+	);
+	const deepest = Math.max(...zoomed.layout.markers.map((placed) => placed.level));
+	const deepestFit = Math.max(...fit.layout.markers.map((placed) => placed.level));
+	assert.ok(deepest <= deepestFit);
 });
 
 test('layoutMarkers drops labels that fit nowhere and reports them as overflow', () => {

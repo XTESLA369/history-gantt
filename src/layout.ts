@@ -54,6 +54,8 @@ export interface ScaleOptions {
 	minPxPerYear?: number;
 	/** Upper bound for the zoom level. */
 	maxPxPerYear?: number;
+	/** 1 = fit the available width, >1 stretches the timeline (and scrolls). */
+	zoom?: number;
 }
 
 export interface Scale {
@@ -74,7 +76,8 @@ export function computeScale(range: TimeRange, options: ScaleOptions): Scale {
 	const minPxPerYear = options.minPxPerYear ?? 1.5;
 	const maxPxPerYear = options.maxPxPerYear ?? 400;
 	const span = Math.max(1e-6, range.maxT - range.minT);
-	const rawPxPerYear = (Math.max(options.availablePx, 80) - padLeftPx - padRightPx) / span;
+	const zoom = Math.min(20, Math.max(0.2, options.zoom ?? 1));
+	const rawPxPerYear = ((Math.max(options.availablePx, 80) - padLeftPx - padRightPx) / span) * zoom;
 	const pxPerYear = Math.min(maxPxPerYear, Math.max(minPxPerYear, rawPxPerYear));
 	const widthPx = span * pxPerYear + padLeftPx + padRightPx;
 	return {
@@ -87,6 +90,12 @@ export function computeScale(range: TimeRange, options: ScaleOptions): Scale {
 		x: (t: number) => padLeftPx + (t - range.minT) * pxPerYear,
 	};
 }
+
+/**
+ * Line height used for marker labels (also in styles.css).
+ * Vertical text is one "line" wide, so a tight value buys horizontal room.
+ */
+export const MARKER_LINE_HEIGHT = 1.15;
 
 export interface MarkerInput {
 	id: string;
@@ -116,47 +125,58 @@ export interface PlacedMarker {
 	label: string;
 	t: number;
 	x: number;
-	/** Lane index, `-1` when the label did not fit. */
-	lane: number;
+	/** Top offset (px) inside the label block, `-1` when the label did not fit. */
+	top: number;
 	/** False when the label has to be dropped (the dot is still drawn). */
 	labelVisible: boolean;
 	textWidth: number;
 	rotatedHeight: number;
+	/** 0 = top band, 1 = stacked below one overlapping label, … */
+	level: number;
 }
 
 export interface MarkerLayout {
 	markers: PlacedMarker[];
-	/** Top offset (px) of every lane inside the label block. */
-	laneTops: number[];
 	/** Total height the label block needs. */
 	height: number;
-	/** Ids of markers whose label did not fit into any lane. */
+	/** Ids of markers whose label did not fit. */
 	overflow: string[];
 }
 
 /**
- * Places marker labels on lanes.
+ * Packs marker labels below the axis.
  *
- * Markers are processed left to right; the first lane whose last label is far
- * enough away wins. Labels that fit nowhere are dropped from the drawing (their
- * vertical line and dot stay, and the view shows a "+n" chip for them).
+ * Equal-height lanes waste a lot of space: one long name pushed an entire band
+ * of short names down. Instead every label is placed at the highest position
+ * that does not collide with a neighbour, so the block is only as tall as the
+ * labels that actually overlap. `maxLanes` caps how deep a label may be
+ * stacked; whatever does not fit is reported as overflow (its dot and vertical
+ * line are still drawn).
  */
 export function layoutMarkers(markers: MarkerInput[], options: MarkerLayoutOptions): MarkerLayout {
 	const { scale, fontSizePx } = options;
 	const maxLanes = Math.max(0, Math.floor(options.maxLanes));
 	const gapPx = options.gapPx ?? 10;
-	const laneGapPx = options.laneGapPx ?? 3;
+	const laneGapPx = options.laneGapPx ?? 2;
 	const rotationDeg = options.rotationDeg;
 	const rad = (Math.abs(rotationDeg) % 180) * (Math.PI / 180);
-	const lineHeight = fontSizePx * 1.25;
+	// Matches `line-height` of `.hg-marker-label` in styles.css: keeping the two
+	// in sync is what makes the measured footprint match the rendered one.
+	const lineHeight = fontSizePx * MARKER_LINE_HEIGHT;
 
 	const ordered = markers
 		.map((marker, index) => ({ marker, index }))
 		.sort((a, b) => a.marker.t - b.marker.t || a.index - b.index)
 		.map((item) => item.marker);
 
-	const laneEnds: number[] = new Array<number>(maxLanes).fill(-Infinity);
-	const laneExtents: number[] = new Array<number>(maxLanes).fill(lineHeight);
+	interface Box {
+		x0: number;
+		x1: number;
+		y0: number;
+		y1: number;
+	}
+
+	const boxes: Box[] = [];
 	const placed: PlacedMarker[] = [];
 	const overflow: string[] = [];
 
@@ -166,26 +186,40 @@ export function layoutMarkers(markers: MarkerInput[], options: MarkerLayoutOptio
 		const rotatedHeight = textWidth * Math.sin(rad) + lineHeight * Math.cos(rad);
 		const footprint = textWidth * Math.cos(rad) + lineHeight * Math.sin(rad);
 		// Where the label box starts relative to the tick:
-		// horizontal labels are centred, slanted ones grow right, vertical ones
-		// (writing-mode) hang to the right of the line as well.
+		// horizontal labels are centred, slanted and vertical ones start at the
+		// tick and grow to the right.
 		const left = rotationDeg === 0 ? x - footprint / 2 : x;
 		const right = left + footprint;
 
-		let lane = -1;
+		let top = -1;
+		let level = -1;
+
 		if (maxLanes > 0) {
-			for (let candidate = 0; candidate < maxLanes; candidate++) {
-				if (laneEnds[candidate]! + gapPx <= left) {
-					lane = candidate;
-					break;
-				}
+			// Only labels that overlap horizontally can push this one down.
+			const neighbours = boxes.filter(
+				(box) => box.x0 < right + gapPx && box.x1 + gapPx > left,
+			);
+			const candidates = [...new Set([0, ...neighbours.map((box) => box.y1 + laneGapPx)])].sort(
+				(a, b) => a - b,
+			);
+			for (let index = 0; index < candidates.length; index++) {
+				if (index >= maxLanes) break;
+				const y0 = candidates[index]!;
+				const y1 = y0 + rotatedHeight;
+				const collides = neighbours.some(
+					(box) => y0 < box.y1 + laneGapPx && y1 + laneGapPx > box.y0,
+				);
+				if (collides) continue;
+				top = y0;
+				level = index;
+				break;
 			}
 		}
 
-		if (lane < 0) {
+		if (top < 0) {
 			overflow.push(marker.id);
 		} else {
-			laneEnds[lane] = right;
-			if (rotatedHeight > laneExtents[lane]!) laneExtents[lane] = rotatedHeight;
+			boxes.push({ x0: left, x1: right, y0: top, y1: top + rotatedHeight });
 		}
 
 		placed.push({
@@ -193,29 +227,20 @@ export function layoutMarkers(markers: MarkerInput[], options: MarkerLayoutOptio
 			label: marker.label,
 			t: marker.t,
 			x,
-			lane,
-			labelVisible: lane >= 0,
+			top,
+			level,
+			labelVisible: top >= 0,
 			textWidth,
-			rotatedHeight: lane >= 0 ? rotatedHeight : 0,
+			rotatedHeight: top >= 0 ? rotatedHeight : 0,
 		});
-	}
-
-	const laneTops: number[] = [];
-	let cursor = 0;
-	for (let lane = 0; lane < maxLanes; lane++) {
-		laneTops.push(cursor);
-		cursor += laneExtents[lane]! + laneGapPx;
 	}
 
 	// Order by position again so the DOM reads naturally.
 	placed.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
 
-	return {
-		markers: placed,
-		laneTops,
-		height: maxLanes > 0 ? Math.max(0, cursor - laneGapPx) : 0,
-		overflow,
-	};
+	const height = boxes.reduce((max, box) => Math.max(max, box.y1), 0);
+
+	return { markers: placed, height, overflow };
 }
 
 export type SortMode = 'base' | 'start' | 'end' | 'label';

@@ -22,6 +22,8 @@ export interface RenderSettings {
 	markerRotation: number;
 	/** Hovering an event or bar greys out everything else. */
 	focusOnHover: boolean;
+	/** Horizontal zoom: 1 fits the width, larger values stretch the timeline. */
+	zoom: number;
 	labelPosition: 'inside' | 'right' | 'left';
 	/** Where the portrait goes: inside the bar, in the left column, or nowhere. */
 	thumbPlacement: 'bar' | 'gutter' | 'none';
@@ -39,6 +41,8 @@ export interface RenderInput {
 	resolveImageUrl: (path: string) => string | null;
 	onOpenFile: (path: string, newTab: boolean) => void;
 	onHoverFile: (event: MouseEvent, target: HTMLElement, path: string) => void;
+	/** Provided by the view so the zoom buttons can persist the value. */
+	onZoomChange?: (zoom: number) => void;
 }
 
 const AXIS_HEIGHT = 26;
@@ -56,8 +60,11 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 	container.empty();
 	const root = container.createDiv({ cls: 'history-gantt' });
 
-	if (settings.title.trim()) {
-		root.createDiv({ cls: 'history-gantt__title', text: settings.title.trim() });
+	const hasTitle = settings.title.trim().length > 0;
+	if (hasTitle || input.onZoomChange) {
+		const head = root.createDiv({ cls: 'history-gantt__head' });
+		if (hasTitle) head.createDiv({ cls: 'history-gantt__title', text: settings.title.trim() });
+		if (input.onZoomChange) renderZoomControls(head, settings.zoom, input.onZoomChange);
 	}
 
 	if (data.rows.length === 0 && data.markers.length === 0) {
@@ -126,6 +133,7 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 		padLeftPx: overhangLeft,
 		padRightPx: overhangRight,
 		minPxPerYear: 1.5,
+		zoom: settings.zoom,
 	});
 
 	const markerLayout = layoutMarkers(
@@ -249,20 +257,19 @@ export function renderHistoryGantt(container: HTMLElement, input: RenderInput): 
 			const marker = data.markers.find((item) => item.id === placed.id);
 			if (!marker) continue;
 			const label = labels.createDiv({ cls: 'hg-marker-label', text: marker.label });
-			const laneTop = markerLayout.laneTops[placed.lane] ?? 0;
 			label.style.left = `${placed.x}px`;
 			if (rotation === 0) {
-				label.style.top = `${laneTop}px`;
+				label.style.top = `${placed.top}px`;
 				label.style.transform = 'translateX(-50%)';
 			} else if (rotation < 0) {
 				// Slanted up-right: the glyphs rise out of the tick.
-				label.style.top = `${laneTop + placed.textWidth * sinR}px`;
+				label.style.top = `${placed.top + placed.textWidth * sinR}px`;
 				label.style.transformOrigin = '0 0';
 				label.style.transform = `rotate(${rotation}deg)`;
 			} else {
 				// Vertical writing mode: CJK stays upright, Latin rotates by itself.
 				label.classList.add('is-vertical');
-				label.style.top = `${laneTop}px`;
+				label.style.top = `${placed.top}px`;
 			}
 			label.style.color = marker.color;
 			label.setAttribute('title', `${marker.label}\n${marker.dateLabel}`);
@@ -298,6 +305,49 @@ const GUTTER_FONT_SIZE = 12;
 function gutterText(row: GanttRow, settings: RenderSettings): string {
 	if (row.leftText) return row.leftText;
 	return settings.labelPosition === 'left' ? row.title : '';
+}
+
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 8;
+const ZOOM_STEP = 1.25;
+
+/** Next zoom level in the given direction, clamped and rounded to 1%. */
+export function stepZoom(current: number, direction: 1 | -1): number {
+	const base = Number.isFinite(current) && current > 0 ? current : 1;
+	const next = direction > 0 ? base * ZOOM_STEP : base / ZOOM_STEP;
+	return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(next * 100) / 100));
+}
+
+function renderZoomControls(
+	parent: HTMLElement,
+	zoom: number,
+	onZoomChange: (zoom: number) => void,
+): void {
+	const box = parent.createDiv({ cls: 'history-gantt__zoom' });
+
+	const button = (label: string, title: string, action: () => void, extraClass = ''): HTMLElement => {
+		const el = box.createEl('button', { cls: `hg-zoom__btn ${extraClass}`.trim(), text: label });
+		el.setAttribute('type', 'button');
+		el.setAttribute('aria-label', title);
+		el.setAttribute('title', title);
+		el.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			action();
+		});
+		return el;
+	};
+
+	button('−', '缩小时间轴', () => onZoomChange(stepZoom(zoom, -1)));
+
+	const value = box.createSpan({ cls: 'hg-zoom__value', text: `${Math.round(zoom * 100)}%` });
+	value.setAttribute('title', '当前横向缩放比例');
+
+	button('＋', '放大时间轴', () => onZoomChange(stepZoom(zoom, 1)));
+
+	if (Math.abs(zoom - 1) > 0.001) {
+		button('适应宽度', '回到适应宽度', () => onZoomChange(1), 'hg-zoom__btn--fit');
+	}
 }
 
 function computeGutter(data: GanttData, settings: RenderSettings): number {
